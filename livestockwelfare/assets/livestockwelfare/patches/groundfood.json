@@ -1,0 +1,4 @@
+[
+	// Food set down on the ground (vegetables, fruit) is a trough for the animals that eat it (BlockEntityBehaviorGroundFood).
+	{ "op": "add", "path": "/entityBehaviors/-", "value": { "name": "livestockwelfare.groundfood" }, "file": "game:blocktypes/groundstorage.json" }
+]

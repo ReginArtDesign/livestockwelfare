@@ -1,0 +1,355 @@
+{
+	"textureWidth": 16,
+	"textureHeight": 16,
+	"textures": {
+		"bundle": "game:block/hay/bundle",
+		"string": "game:item/resource/string"
+	},
+	"elements": [
+		{
+			"name": "left",
+			"from": [
+				3,
+				0,
+				5
+			],
+			"to": [
+				13,
+				3,
+				8
+			],
+			"faces": {
+				"north": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"south": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"up": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"down": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"east": {
+					"texture": "#bundle",
+					"uv": [
+						0,
+						12.5,
+						3,
+						15.5
+					]
+				},
+				"west": {
+					"texture": "#bundle",
+					"uv": [
+						0,
+						12.5,
+						3,
+						15.5
+					]
+				}
+			}
+		},
+		{
+			"name": "right",
+			"from": [
+				3,
+				0,
+				8
+			],
+			"to": [
+				13,
+				3,
+				11
+			],
+			"faces": {
+				"north": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"south": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"up": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"down": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"east": {
+					"texture": "#bundle",
+					"uv": [
+						0,
+						12.5,
+						3,
+						15.5
+					]
+				},
+				"west": {
+					"texture": "#bundle",
+					"uv": [
+						0,
+						12.5,
+						3,
+						15.5
+					]
+				}
+			}
+		},
+		{
+			"name": "top",
+			"from": [
+				3,
+				3,
+				6.5
+			],
+			"to": [
+				13,
+				6,
+				9.5
+			],
+			"faces": {
+				"north": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"south": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"up": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"down": {
+					"texture": "#bundle",
+					"uv": [
+						2,
+						4,
+						12,
+						7
+					]
+				},
+				"east": {
+					"texture": "#bundle",
+					"uv": [
+						0,
+						12.5,
+						3,
+						15.5
+					]
+				},
+				"west": {
+					"texture": "#bundle",
+					"uv": [
+						0,
+						12.5,
+						3,
+						15.5
+					]
+				}
+			}
+		},
+		{
+			"name": "band1",
+			"from": [
+				5,
+				-0.2,
+				4.8
+			],
+			"to": [
+				6,
+				6.2,
+				11.2
+			],
+			"faces": {
+				"north": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"south": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"up": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"down": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"east": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						6.4,
+						6.4
+					]
+				},
+				"west": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						6.4,
+						6.4
+					]
+				}
+			}
+		},
+		{
+			"name": "band2",
+			"from": [
+				10,
+				-0.2,
+				4.8
+			],
+			"to": [
+				11,
+				6.2,
+				11.2
+			],
+			"faces": {
+				"north": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"south": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"up": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"down": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						1,
+						6.4
+					]
+				},
+				"east": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						6.4,
+						6.4
+					]
+				},
+				"west": {
+					"texture": "#string",
+					"uv": [
+						0,
+						0,
+						6.4,
+						6.4
+					]
+				}
+			}
+		}
+	]
+}

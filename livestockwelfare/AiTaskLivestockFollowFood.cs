@@ -10,7 +10,7 @@ namespace livestockwelfare;
 
 /// <summary>
 /// Treats (see TreatSettings): the animal walks after a player holding food it eats, or once kept
-/// its ground food (scattered grain, a hay bale, a vegetable pile), and stops a little way off,
+/// its ground food (scattered grain, a hay bale, vegetables), and stops a little way off,
 /// waiting to be fed. Meanwhile it doesn't run from that player, but still runs
 /// from predators and when hurt. Kept predators (the player's own dogs) don't scare it off.
 /// </summary>
@@ -65,6 +65,10 @@ public class AiTaskLivestockFollowFood : AiTaskBase
     public bool KeepsFromFleeing =>
         (Lure != null || calm != null) && entity.GetBehavior<EntityBehaviorEmotionStates>()?.IsInEmotionState(HurtEmotion) != true;
 
+    // The player last seen holding its food, and since when.
+    EntityPlayer? seenHolding;
+    long seenHoldingSinceMs;
+
     // Taming: the crouching player it waits by, since when, and how long it waits before coming.
     EntityPlayer? calm;
     Vec3d? calmPos;
@@ -86,10 +90,21 @@ public class AiTaskLivestockFollowFood : AiTaskBase
             return null;
         }
 
-        if ((Lures != null || LivestockTreats.IsLured(entity)) && Nearest(settings.FollowRadius, Holds) is { } lured)
+        // A crouching player is hand-feeding a baby: the grown-ups don't crowd in (wolf pups and
+        // other babies still come).
+        // Only food held out a while lures (FollowAfterSeconds), not food scrolled past in the hotbar.
+        var holder = (Lures != null || settings.FollowHeldFood && LivestockTreats.IsLured(entity))
+            ? Nearest(settings.FollowRadius, p => Holds(p) && (!Crouches(p) || Lures != null || IsBaby)) : null;
+        long nowMs = entity.World.ElapsedMilliseconds;
+        if (holder != seenHolding)
+        {
+            seenHolding = holder;
+            seenHoldingSinceMs = nowMs;
+        }
+        if (holder != null)
         {
             calm = null;
-            return lured;
+            return nowMs - seenHoldingSinceMs >= settings.FollowAfterSeconds * 1000 ? holder : null;
         }
         if (Lures != null || !LivestockTaming.IsTamable(entity))
         {
@@ -124,6 +139,8 @@ public class AiTaskLivestockFollowFood : AiTaskBase
 
     static bool Crouches(EntityPlayer player) => player.Controls.Sneak || player.Controls.ShiftKey;
 
+    bool IsBaby => entity.GetBehavior<EntityBehaviorLivestockAge>()?.IsBaby == true;
+
     EntityPlayer? Nearest(double range, System.Func<EntityPlayer, bool> wanted)
     {
         EntityPlayer? nearest = null;
@@ -146,7 +163,11 @@ public class AiTaskLivestockFollowFood : AiTaskBase
 
     bool Tempts(ItemStack? stack) => Lures != null ? stack != null && Lures(stack) : LivestockTreats.Lures(entity, stack);
 
-    double StopDistance => LivestockTreats.Settings?.FollowDistance ?? 1.5;
+    // Measured from the animal's middle: half its body is added, so a horse stops as far off as a hen.
+    // A wild one being tamed comes up to the hand to eat; a lured one waits a little way off.
+    double StopDistance => (calm != null ? HandDistance : LivestockTreats.Settings?.FollowDistance ?? 2) + entity.CollisionBox.XSize / 2;
+
+    const double HandDistance = 0.5;
 
     bool FarFrom(EntityPlayer player, double extra) =>
         player.Pos.SquareDistanceTo(entity.Pos) > (StopDistance + extra) * (StopDistance + extra);

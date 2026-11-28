@@ -3,6 +3,8 @@
 	// chickens and other grain-eating birds find it like a trough and peck it up, one portion
 	// (one grain) at a time. A handful is four portions; a second one on top makes eight. It thins
 	// out in four steps and is gone when eaten up. Out in the rain it gets soaked and spoils.
+	// No longer made (0.19): grain set down on the ground (vanilla ground storage) feeds the hens
+	// instead (BlockEntityBehaviorGroundFood). Kept so handfuls already in a world still work.
 	code: "scatteredgrain",
 	class: "livestockwelfare.scatteredgrain",
 	entityClass: "livestockwelfare.scatteredgrain",
@@ -10,7 +12,6 @@
 		{ code: "type", states: ["spelt", "rice", "flax", "rye", "amaranth", "sunflower"] },
 		{ code: "portions", states: ["8", "7", "6", "5", "4", "3", "2", "1"] }
 	],
-	creativeinventory: { "general": ["scatteredgrain-*-4"], "livestockwelfare": ["scatteredgrain-*-4"] },
 	behaviors: [{ name: "livestockwelfare.needsground" }],
 	blockmaterial: "Plant",
 	drawtype: "JSON",
@@ -41,7 +42,7 @@
 		"*-7": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 7 } }],
 		"*-6": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 6 } }],
 		"*-5": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 5 } }],
-		"*-4": [{ type: "block", code: "scatteredgrain-{type}-4", quantity: { avg: 1 } }],
+		"*-4": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 4 } }],
 		"*-3": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 3 } }],
 		"*-2": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 2 } }],
 		"*-1": [{ type: "item", code: "game:grain-{type}", quantity: { avg: 1 } }]

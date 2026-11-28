@@ -41,8 +41,21 @@ public static class LivestockTreats
             takes = settings.AnimalCodes.Any(code => Matches(code, entity.Code));
         }
         if (entity.WatchedAttributes.GetBool(TakesTreatsAttr) != takes) entity.WatchedAttributes.SetBool(TakesTreatsAttr, takes);
-        return takes || LureFoods(entity).Length > 0;
+        bool lured = LureFoods(entity).Length > 0;
+        if (entity.WatchedAttributes.GetBool(HandTreatsAttr) != lured) entity.WatchedAttributes.SetBool(HandTreatsAttr, lured);
+        return takes || lured;
     }
+
+    // Set by the server on animals that are lured once kept (TreatSettings.LureFoods): a kept one takes
+    // a bit of its food from the hand too, so sneak + right click on a horse feeds it instead of mounting.
+    const string HandTreatsAttr = "lwHandTreats";
+
+    /// <summary>
+    /// Whether sneak + right click with food it eats is feeding by hand: treat takers (chickens), and
+    /// animals lured once kept. A wild one of those is tamed instead (LivestockTaming), see HandFeed.
+    /// </summary>
+    public static bool TakesFromHand(Entity entity) =>
+        TakesTreats(entity) || entity.Alive && entity.WatchedAttributes.GetBool(HandTreatsAttr);
 
     static bool Matches(string code, AssetLocation entityCode) => WildcardUtil.Match(new AssetLocation(code), entityCode);
 
@@ -100,7 +113,14 @@ public static class LivestockTreats
     public static void HandFeed(Entity entity, ItemSlot slot, EntityAgent byEntity)
     {
         // Refused after the first one, so a held use ended twice by the game feeds only once.
-        if (Settings is not { } settings || !TakesTreats(entity) || !Eats(entity, slot.Itemstack) || Refusal(entity) != null) return;
+        if (Settings is not { } settings || !TakesFromHand(entity) || !Eats(entity, slot.Itemstack) || Refusal(entity) != null) return;
+        if (!TakesTreats(entity) && !LivestockUtil.IsKept(entity))
+        {
+            // A wild horse or sheep is tamed by waiting crouched with its food: it comes to take it.
+            var player = (byEntity as EntityPlayer)?.Player as Vintagestory.API.Server.IServerPlayer;
+            player?.SendIngameError("livestockwelfare-handfeed", Vintagestory.API.Config.Lang.GetL(player.LanguageCode, "livestockwelfare:handfeed-wild"));
+            return;
+        }
 
         entity.GetBehavior<EntityBehaviorLivestockMouth>()?.Hold(slot.Itemstack!, ChewSeconds);
         entity.GetBehavior<EntityBehaviorLivestockHygiene>()?.HoldStill(ChewSeconds, "eat");

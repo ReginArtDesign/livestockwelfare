@@ -1,0 +1,13 @@
+[
+	{
+		// Three dry grass tied into a bundle: the food grass eaters follow and take from the hand.
+		// Plain dry grass is for grooming. (Feverstone Wilds' own bundle uses the opposite V.)
+		ingredientPattern: "_G_,G_G",
+		width: 3,
+		height: 2,
+		ingredients: {
+			"G": { type: "item", code: "game:drygrass" }
+		},
+		output: { type: "item", code: "livestockwelfare:drygrassbundle" }
+	}
+]

@@ -76,6 +76,7 @@ public class SelfTestCarcass : ModSystem
         sheep.WatchedAttributes.SetBool("harvested", true);
         feeding.ScanAround(ground.ToVec3d(), settings);
         var corpse = pois.GetNearestPoi(ground.ToVec3d(), 3, p => p is SkinnedCorpse) as SkinnedCorpse;
+        CheckTamedCat(corpse, ground.AddCopy(2, 0, -2));
         Report("vanilla skinned sheep", corpse, wild, kept, diet, ground, () => sheep.GetBehavior<EntityBehaviorDeadDecay>() is null || ((EntityAgent)sheep).AllowDespawn);
 
         // Butchering: a bled-out sheep thrown on the ground.
@@ -109,6 +110,28 @@ public class SelfTestCarcass : ModSystem
         CheckFullFemale(ground.AddCopy(2, 0, 2));
         wild.Die(EnumDespawnReason.Removed);
         kept.Die(EnumDespawnReason.Removed);
+    }
+
+    // Tamables FotSA: a tamed lynx has the wild lynx's food seeking, lifted above idling, and the
+    // skinned sheep suits it.
+    void CheckTamedCat(CarcassFoodSource? source, BlockPos at)
+    {
+        const string code = "tamablesfotsa:tame-felinae-felinae-adult-female-lynxlynx";
+        if (sapi.World.GetEntityType(new AssetLocation(code)) is not { } type)
+        {
+            sapi.Logger.Notification("[lwselftest] carcass tamed fotsa cat: not installed");
+            return;
+        }
+        var cat = Spawn(code, at);
+        cat.WatchedAttributes.SetInt("generation", 2);
+        var diet = type.Attributes?["creatureDiet"].AsObject<CreatureDiet>();
+        var seek = cat.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager?.AllTasks.OfType<AiTaskSeekFoodAndEat>().ToList() ?? new();
+        float priority = seek.Count > 0 ? seek[0].Priority : -1;
+        bool eats = source != null && diet != null && source.IsSuitableFor(cat, diet);
+        bool ok = seek.Count == 1 && priority >= CarcassFeeding.PetEatPriority && eats;
+        sapi.Logger.Notification("[lwselftest] carcass tamed fotsa cat {0}: seek food tasks {1}, priority {2}, eats skinned sheep {3} — {4}",
+            code, seek.Count, priority, eats, ok ? "OK" : "FAILED");
+        cat.Die(EnumDespawnReason.Removed);
     }
 
     // A kept she-wolf full enough to breed: vanilla says she doesn't eat. Just after a meal that

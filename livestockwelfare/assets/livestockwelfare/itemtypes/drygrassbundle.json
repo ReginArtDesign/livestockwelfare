@@ -1,0 +1,35 @@
+{
+	code: "drygrassbundle",
+	class: "Item",
+	shape: { base: "item/drygrassbundle" },
+	attributes: {
+		// "grass" makes it food for grass eaters: troughs, orphan babies fed by hand (sneak + hold right click).
+		foodTags: ["grass"],
+		placeSound: "block/plant",
+		inContainerTexture: { base: "game:block/hay/normal-side" }
+	},
+	creativeinventory: { "general": ["*"], "items": ["*"], "livestockwelfare": ["*"] },
+	maxstacksize: 32,
+	materialDensity: 258,
+	combustibleProps: { burnTemperature: 600, burnDuration: 10 },
+	guiTransform: {
+		rotation: { x: -30, y: 45, z: 0 },
+		origin: { x: 0.5, y: 0.2, z: 0.5 },
+		scale: 1.9
+	},
+	fpHandTransform: {
+		translation: { x: 0, y: 0.1, z: 0 },
+		rotation: { x: 0, y: 60, z: 0 },
+		scale: 1.8
+	},
+	tpHandTransform: {
+		translation: { x: -0.9, y: -0.25, z: -0.75 },
+		rotation: { x: -90, y: 0, z: 0 },
+		origin: { x: 0.5, y: 0.1, z: 0.5 },
+		scale: 0.55
+	},
+	groundTransform: {
+		origin: { x: 0.5, y: 0, z: 0.5 },
+		scale: 2.6
+	}
+}

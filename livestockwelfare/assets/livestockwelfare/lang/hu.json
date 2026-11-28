@@ -23,6 +23,8 @@
 	"heldhelp-brush": "Kefélés (kosz ledörzsölése)",
 	"item-groomingbrush": "Csutakoló kefe",
 	"itemdesc-groomingbrush": "Tartsd nyomva a jobb gombot egy koszos állaton, hogy tisztára keféld. Kétszer olyan jól tisztít, mint egy marék száraz fű, és gyorsabb is. Használat közben kopik.",
+	"item-drygrassbundle": "Szárazfű-köteg",
+	"itemdesc-drygrassbundle": "Három száraz fű összekötve. A tartott fűevők követnek, amíg a kezedben van, a vadakat ezzel szelídítheted, az árva csikó, borjú vagy bárány pedig a kezedből eszi (guggolva tartsd nyomva a jobb gombot). A sima száraz fű csutakolásra való.",
 	"heldhelp-coop": "Ól felépítése ide",
 	"item-chickencoop-*": "Tyúkól építőkészlet",
 	"itemdesc-chickencoop-*": "Jobb kattintás a talajra, és ott felépül egy kis lábakon álló ól, tőled elfelé: négy oszlopon, nyeregtetővel, egy kis rámpával a bebúvónyíláshoz, bent két tojófészekkel, hátul pedig lépcső vezet egy kiskapuhoz, ahol be tudsz menni a tojásokért. 6–8 tyúknak elég, és alatta is van fedett hely. 5×9 blokk szabad terület kell hozzá, 6 blokk magasan.",
@@ -73,6 +75,7 @@
 	"handfed-learned": "Most már tud a vályúból enni.",
 	"handfeed-suckling": "Az anyját szopja, nem éhes.",
 	"handfeed-full": "Jóllakott.",
+	"handfeed-wild": "Még vad: guggolj le a közelében az ételével, és várj, odajön érte.",
 	"dog-bond": "Kötődés: {0}%",
 	"dog-lonely": "magányos",
 	"dog-tired": "fáradt az úttól",
@@ -86,7 +89,7 @@
 	"block-haybale-*": "Szénabála",
 	"blockdesc-haybale-*": "Tedd le a karámban: a juhok, kecskék és más füvet evő állatok odamennek, és esznek belőle, mint egy vályúból. A saját fűevő állataid követnek, amíg a kezedben viszed, így karámról karámra vezetheted őket. Négy adag van benne, és minden adaggal kisebb lesz. Ha lebontod, visszakapod a maradék szénát.",
 	"block-scatteredgrain-*": "Szórt mag",
-	"blockdesc-scatteredgrain-*": "Egy marék gabona, amit a földre szórhatsz: a tyúkok és más magevő madarak odamennek, és adagonként felcsipegetik, mint egy vályúból. A saját tyúkjaid követnek, amíg a kezedben viszed. A disznók nem nyúlnak hozzá. Egy marék négy adag, egy második marékkal rászórva nyolc. Esőben elázik és megromlik, ezért tető alá tedd.",
+	"blockdesc-scatteredgrain-*": "Már nem készíthető: helyette tedd le a gabonát a földre (guggolva jobb klikk), és a tyúkok meg más magevő madarak onnan csipegetik fel. Esőben elázik és megromlik.",
 	"scatteredgrain-portions": "Maradék adag: {0}",
 	"scatteredgrain-soaked": "Elázott az esőben: hamarosan megromlik",
 	"tame-fed": "Evett a kezedből. Gyere vissza holnap.",
@@ -95,6 +98,6 @@
 	"tame-progress": "Szelídítés: {0}/{1} etetés a következő lépcsőig",
 	"tame-fedtoday": "ma már evett",
 	"block-vegetablepile-*": "Zöldségkupac",
-	"blockdesc-vegetablepile-*": "Négy zöldség egy kupacban, hogy letedd a karámban: a disznók és más zöldségevő állatok odamennek, és esznek belőle, mint egy vályúból. A saját disznóid követnek, amíg a kezedben viszed, így karámról karámra vezetheted őket. Négy adag van benne, és minden adaggal kisebb lesz. Ha lebontod, visszakapod a maradék zöldséget.",
+	"blockdesc-vegetablepile-*": "Már nem készíthető: helyette tedd le a zöldséget a földre (guggolva jobb klikk), és a disznók meg más zöldségevő állatok onnan eszik meg. Ha lebontod, visszakapod a maradék zöldséget.",
 	"needs-bedding": "Párzásra kész, de tiszta szalmaalom kell neki tető alatt"
 }

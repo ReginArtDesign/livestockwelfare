@@ -35,6 +35,8 @@ public class CarcassFeeding : ModSystem
         sapi = api;
         poiRegistry = api.ModLoader.GetModSystem<POIRegistry>();
         api.Event.RegisterGameTickListener(_ => Scan(), ScanIntervalMs, 1000);
+        api.Event.OnEntitySpawn += LetPetPredatorEat;
+        api.Event.OnEntityLoaded += LetPetPredatorEat;
         hungerPatches = new HarmonyLib.Harmony(Mod.Info.ModID + ".carcasshunger");
         var postfix = new HarmonyLib.HarmonyMethod(typeof(CarcassFeeding), nameof(ShouldEatPostfix));
         // EntityBehaviorMultiply (wolves, dogs) overrides the base getter, so both are patched.
@@ -74,6 +76,45 @@ public class CarcassFeeding : ModSystem
             diets[code] = diet;
         }
         return diet;
+    }
+
+    // Tamables FotSA caps idling at 1.2 and wandering at 1.0, and their cancel priority at 1.35; the
+    // task manager does not sort tasks, so eating has to be above 1.35 to get a turn. Following
+    // the owner (3.5), staying on command (3.5) and fighting (2.9+) are higher still.
+    public const float PetEatPriority = 1.4f;
+
+    /// <summary>
+    /// Tamables FotSA tame clones get Pet AI's task list. The wild animal's food seeking is kept,
+    /// but put below idling (priority 0.5), so a tamed cat hardly ever goes to food; this lifts it
+    /// back. A tame meat eater without food seeking gets the task, like a kept dog does.
+    /// Public for the self-test.
+    /// </summary>
+    public static void LetPetPredatorEat(Entity entity)
+    {
+        if (entity.Code?.Domain != "tamablesfotsa" || !entity.Code.Path.StartsWith("tame-") || entity is not EntityAgent agent) return;
+        if (livestockwelfareModSystem.Config?.Carcasses.Enabled != true) return;
+        if (agent.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager is not { } manager) return;
+        if (agent.Properties.Attributes?["creatureDiet"].AsObject<CreatureDiet>() is not { } diet) return;
+        meat ??= entity.World.GetItem(new AssetLocation("game:bushmeat-raw")) is { } item ? new ItemStack(item) : null;
+        if (meat == null || !diet.Matches(meat)) return;
+
+        var seek = manager.AllTasks.OfType<AiTaskSeekFoodAndEat>().FirstOrDefault();
+        if (seek == null)
+        {
+            var animations = agent.Properties.Client?.Animations;
+            bool hasEat = animations?.Any(a => a.Code == "eat") == true;
+            var config = JsonObject.FromJson("{ \"code\": \"seekfoodandeat\", \"animation\": \"walk\", \"movespeed\": 0.008, \"priority\": "
+                + PetEatPriority.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ", \"eatTime\": 1.5, " + (hasEat ? "\"eatAnimation\": \"eat\", " : "") + "\"eatSound\": \"creature/animal-eat1\", \"eatLooseItems\": false, "
+                + "\"mincooldownHours\": 1, \"maxcooldownHours\": 4 }");
+            seek = new AiTaskSeekFoodAndEat(agent, config, JsonObject.FromJson("{}"));
+            manager.AddTask(seek);
+            seek.AfterInitialize();
+        }
+        else if (seek.Priority < PetEatPriority)
+        {
+            seek.Priority = PetEatPriority;
+        }
     }
 
     public override void Dispose()

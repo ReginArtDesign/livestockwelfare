@@ -143,6 +143,12 @@ public class SelfTest : ModSystem
         var drygrass = sapi.World.GetItem(new AssetLocation("game:drygrass"));
         sapi.Logger.Notification("[lwselftest] dry grass grooming behavior: {0}",
             drygrass?.CollectibleBehaviors.Any(b => b is CollectibleBehaviorGroom) == true ? "found" : "MISSING");
+        // Plain dry grass only grooms; the bundle is the food that is fed by hand.
+        var bundle = sapi.World.GetItem(new AssetLocation("livestockwelfare:drygrassbundle"));
+        bool grassFeeds = drygrass?.CollectibleBehaviors.Any(b => b is CollectibleBehaviorHandFeed) == true;
+        bool bundleFeeds = bundle?.CollectibleBehaviors.Any(b => b is CollectibleBehaviorHandFeed) == true;
+        sapi.Logger.Notification("[lwselftest] dry grass bundle: {0}, fed by hand {1}; plain dry grass fed by hand {2} — {3}",
+            bundle != null ? "found" : "MISSING", bundleFeeds, grassFeeds, bundle != null && bundleFeeds && !grassFeeds ? "OK" : "FAILED");
         CheckDogs();
 
         var spawn = sapi.World.DefaultSpawnPosition.AsBlockPos;
@@ -162,7 +168,8 @@ public class SelfTest : ModSystem
                 CheckCoop(spawn);
                 CheckTreats(spawn);
                 CheckHayBale(spawn);
-                CheckHayBale(spawn, "livestockwelfare:vegetablepile-carrot-4", "game:pig-eurasian-adult-female", "vegetable pile");
+                CheckHayBale(spawn, "livestockwelfare:vegetablepile-carrot-4", "game:pig-eurasian-adult-female", "old vegetable pile");
+                CheckGroundFood(spawn);
                 CheckScatteredGrain(spawn);
                 CheckFeralKinship(spawn);
                 if (Environment.GetEnvironmentVariable("LW_SELFTEST_POND") == "1") PondTest(spawn);
@@ -280,7 +287,81 @@ public class SelfTest : ModSystem
         accessor.SetBlock(0, pos);
     }
 
-    // Scattered grain: crafted from four grains, found as food by a hen (with her pecking animation)
+    // Vegetables set down on the ground (vanilla ground storage): a pig finds them as food and a hen
+    // doesn't; each portion takes one carrot, and the last one takes the pile away.
+    void CheckGroundFood(BlockPos spawn)
+    {
+        var accessor = sapi.World.BlockAccessor;
+        var pos = spawn.AddCopy(-20, 40, 18);
+        var block = sapi.World.GetBlock(new AssetLocation("game:groundstorage"));
+        accessor.SetBlock(block.Id, pos);
+        if (accessor.GetBlockEntity(pos) == null) accessor.SpawnBlockEntity(block.EntityClass, pos);
+        var storage = accessor.GetBlockEntity(pos) as Vintagestory.GameContent.BlockEntityGroundStorage;
+        var food = storage?.GetBehavior<BlockEntityBehaviorGroundFood>();
+        if (storage == null || food == null)
+        {
+            sapi.Logger.Warning("[lwselftest] ground food: ground storage {0}, food behavior {1} — FAILED", storage != null, food != null);
+            accessor.SetBlock(0, pos);
+            return;
+        }
+        storage.Inventory[0].Itemstack = new ItemStack(sapi.World.GetItem(new AssetLocation("game:vegetable-carrot")), 3);
+        Entity Spawn(string code)
+        {
+            var e = sapi.World.ClassRegistry.CreateEntity(sapi.World.GetEntityType(new AssetLocation(code)));
+            e.Pos.SetPos(pos.X + 2.5, pos.Y, pos.Z + 0.5);
+            spawning = true;
+            sapi.World.SpawnEntity(e);
+            spawning = false;
+            return e;
+        }
+        var pig = Spawn("game:pig-eurasian-adult-female");
+        var hen = Spawn("game:chicken-hen");
+        var poi = sapi.ModLoader.GetModSystem<Vintagestory.GameContent.POIRegistry>()
+            .GetNearestPoi(pig.Pos.XYZ, 8, p => p is BlockEntityBehaviorGroundFood);
+        bool pigEats = food.IsSuitableFor(pig, LivestockTreats.Diet(pig)!);
+        bool henEats = LivestockTreats.Diet(hen) is { } henDiet && food.IsSuitableFor(hen, henDiet);
+        // Grain on the ground: a hen eats it, a pig leaves it to her.
+        var carrots = storage.Inventory[0].Itemstack;
+        storage.Inventory[0].Itemstack = new ItemStack(sapi.World.GetItem(new AssetLocation("game:grain-spelt")), 3);
+        bool henGrain = LivestockTreats.Diet(hen) is { } henDiet2 && food.IsSuitableFor(hen, henDiet2);
+        bool pigGrain = food.IsSuitableFor(pig, LivestockTreats.Diet(pig)!);
+        sapi.Logger.Notification("[lwselftest] ground food: grain on the ground, hen eats {0}, pig eats {1} (expect False) — {2}",
+            henGrain, pigGrain, henGrain && !pigGrain ? "OK" : "FAILED");
+        storage.Inventory[0].Itemstack = carrots;
+        var left = new List<string>();
+        for (int i = 0; i < 3; i++)
+        {
+            food.ConsumeOnePortion(pig);
+            left.Add(accessor.GetBlock(pos).Id == 0 ? "gone" : (storage.Inventory[0].StackSize).ToString());
+        }
+        // Pet AI's patch drops GroundStorable from vegetables; we put it back.
+        // Twelve to a pile (Messy12), not vanilla's four, for fruit too.
+        Vintagestory.GameContent.EnumGroundStorageLayout? Layout(string code) => sapi.World.GetItem(new AssetLocation(code))?.CollectibleBehaviors
+            .OfType<Vintagestory.GameContent.CollectibleBehaviorGroundStorable>().FirstOrDefault()?.StorageProps?.Layout;
+        var carrotLayout = Layout("game:vegetable-carrot");
+        var appleLayout = Layout("game:fruit-redapple");
+        bool placeable = carrotLayout == Vintagestory.GameContent.EnumGroundStorageLayout.Messy12 && appleLayout == Vintagestory.GameContent.EnumGroundStorageLayout.Messy12;
+        sapi.Logger.Notification("[lwselftest] ground food: set down on the ground, carrot {0}, apple {1} — {2}", carrotLayout, appleLayout, placeable ? "OK" : "FAILED");
+        // A kept grass or vegetable eater takes its food from the hand (sneak + right click feeds a horse
+        // instead of mounting it); a wild one is not fed that way, it is tamed.
+        var wildPig = Spawn("game:pig-eurasian-adult-female");
+        var carrotSlot = new DummySlot(new ItemStack(sapi.World.GetItem(new AssetLocation("game:vegetable-carrot")), 5));
+        pig.Attributes.SetString("origin", "playerplaced");
+        LivestockTreats.HandFeed(pig, carrotSlot, (EntityAgent)pig);
+        LivestockTreats.HandFeed(wildPig, carrotSlot, (EntityAgent)pig);
+        bool handFed = LivestockTreats.TakesFromHand(pig) && carrotSlot.StackSize == 4;
+        sapi.Logger.Notification("[lwselftest] hand treat: pig takes from the hand {0}, carrots left {1} (expect 4: the wild one gets none) — {2}",
+            LivestockTreats.TakesFromHand(pig), carrotSlot.StackSize, handFed ? "OK" : "FAILED");
+        wildPig.Die(EnumDespawnReason.Removed);
+        bool ok = poi == food && pigEats && !henEats && string.Join(",", left) == "2,1,gone";
+        sapi.Logger.Notification("[lwselftest] ground food: carrots on the ground found as food {0}, pig eats {1}, hen eats {2} (expect False), left {3} — {4}",
+            poi == food, pigEats, henEats, string.Join(", ", left), ok ? "OK" : "FAILED");
+        pig.Die(EnumDespawnReason.Removed);
+        hen.Die(EnumDespawnReason.Removed);
+        accessor.SetBlock(0, pos);
+    }
+
+    // Old scattered grain (no longer made): found as food by a hen (with her pecking animation)
     // but not by a pig, a second handful tops it up, and it thins out portion by portion until gone.
     void CheckScatteredGrain(BlockPos spawn)
     {
@@ -292,7 +373,8 @@ public class SelfTest : ModSystem
             sapi.Logger.Warning("[lwselftest] scattered grain: block missing — FAILED");
             return;
         }
-        bool recipe = sapi.World.GridRecipes.Any(r => r.Output?.Code?.Path == "scatteredgrain-spelt-4");
+        // No longer made (grain set down on the ground instead): an old handful still works.
+        bool recipe = !sapi.World.GridRecipes.Any(r => r.Output?.Code?.Path == "scatteredgrain-spelt-4");
         bool peck = sapi.World.GetEntityType(new AssetLocation("game:chicken-hen"))?.Server?.BehaviorsAsJsonObj?
             .Where(b => b["code"].AsString() == "taskai")
             .SelectMany(b => b["aitasks"].AsArray())
@@ -346,7 +428,7 @@ public class SelfTest : ModSystem
         bool gone = accessor.GetBlock(pos).Id == 0;
         bool ok = recipe && peck && be != null && poi == be && henEats && !pigEats && toppedUp
             && string.Join(",", sizes) == "7,6,5,4,3,2,1,air" && gone;
-        sapi.Logger.Notification("[lwselftest] scattered grain: recipe {0}, hen pecks {1}, found as food {2}, hen eats {3}, pig eats {4} (expect False), topped up to 8 {5}, sizes {6} — {7}",
+        sapi.Logger.Notification("[lwselftest] old scattered grain: no recipe {0}, hen pecks {1}, found as food {2}, hen eats {3}, pig eats {4} (expect False), topped up to 8 {5}, sizes {6} — {7}",
             recipe, peck, poi == be, henEats, pigEats, toppedUp, string.Join(", ", sizes), ok ? "OK" : "FAILED");
         hen.Die(EnumDespawnReason.Removed);
         pig.Die(EnumDespawnReason.Removed);
@@ -355,7 +437,7 @@ public class SelfTest : ModSystem
     }
 
     // Treats: a hen follows grain and takes one from the hand (a meal, then full for a while). A kept
-    // sheep follows only a hay bale, a kept pig only a vegetable pile, a wild sheep nothing. Done high in
+    // sheep follows only a hay bale, a kept pig only vegetables, a wild sheep nothing. Done high in
     // the air and cleaned up after.
     void CheckTreats(BlockPos spawn)
     {
@@ -394,19 +476,18 @@ public class SelfTest : ModSystem
         Block? GroundFood(string code) => sapi.World.GetBlock(new AssetLocation(code));
         ItemStack? Stack(CollectibleObject? c) => c == null ? null : new ItemStack(c);
         var bale = Stack(GroundFood("livestockwelfare:haybale-4"));
-        var pile = Stack(GroundFood("livestockwelfare:vegetablepile-carrot-4"));
-        var handful = Stack(GroundFood("livestockwelfare:scatteredgrain-spelt-4"));
-        bool sheepLured = LivestockTreats.IsLured(sheep) && LivestockTreats.Lures(sheep, bale) && LivestockTreats.Lures(sheep, Food("game:drygrass"))
+        bool sheepLured = LivestockTreats.IsLured(sheep) && LivestockTreats.Lures(sheep, bale) && LivestockTreats.Lures(sheep, Food("livestockwelfare:drygrassbundle"))
+            && !LivestockTreats.Lures(sheep, Food("game:drygrass"))
             && !LivestockTreats.Lures(sheep, Food("game:grain-spelt"))
             && !LivestockTreats.TakesTreats(sheep) && !LivestockTreats.IsLured(wildSheep) && !LivestockTreats.Lures(wildSheep, bale);
-        bool pigLured = LivestockTreats.IsLured(pig) && LivestockTreats.Lures(pig, pile) && !LivestockTreats.Lures(pig, Food("game:vegetable-carrot"))
-            && !LivestockTreats.Lures(pig, bale) && !LivestockTreats.TakesTreats(pig);
-        bool henLured = LivestockTreats.Lures(hen, handful) && LivestockTreats.Lures(hen, Food("game:grain-spelt"));
-        sapi.Logger.Notification("[lwselftest] lure foods: kept sheep hay bale and dry grass, wild sheep not {0}; kept pig vegetable pile only {1}; hen scattered grain and grain {2} — {3}",
+        bool pigLured = LivestockTreats.IsLured(pig) && LivestockTreats.Lures(pig, Food("game:vegetable-carrot"))
+            && !LivestockTreats.Lures(pig, bale) && !LivestockTreats.Lures(pig, Food("game:grain-spelt")) && !LivestockTreats.TakesTreats(pig);
+        bool henLured = LivestockTreats.Lures(hen, Food("game:grain-spelt"));
+        sapi.Logger.Notification("[lwselftest] lure foods: kept sheep hay bale and dry grass bundle (not plain grass), wild sheep not {0}; kept pig vegetables only {1}; hen grain {2} — {3}",
             sheepLured, pigLured, henLured, sheepLured && pigLured && henLured ? "OK" : "FAILED");
-        // Taming: the wild sheep takes dry grass (not a carrot) once a day; three days make it a
+        // Taming: the wild sheep takes a dry grass bundle (not a carrot) once a day; three days make it a
         // generation tamer, six make it tame (generation 2), and from the first it has a home.
-        var grassSlot = new DummySlot(Food("game:drygrass"));
+        var grassSlot = new DummySlot(Food("livestockwelfare:drygrassbundle"));
         grassSlot.Itemstack.StackSize = 10;
         bool tamable = LivestockTaming.IsTamable(wildSheep) && LivestockTaming.Tempts(wildSheep, grassSlot.Itemstack)
             && !LivestockTaming.Tempts(wildSheep, Food("game:vegetable-carrot")) && !LivestockTaming.IsTamable(sheep);
@@ -533,87 +614,6 @@ public class SelfTest : ModSystem
         foreach (var pos in changed) accessor.SetBlock(0, pos);
     }
 
-    // Paints a few vanilla textures with every mud stage and every old-age stage (and an old, dirty
-    // coat) and saves them as PNG into the folder in LW_SELFTEST_OUT, to check how the coats look
-    // without starting a client: name-<mud>.png, name-old<age>.png and name-old3-2.png.
-    void ExportDirtPreviews()
-    {
-        string? outDir = Environment.GetEnvironmentVariable("LW_SELFTEST_OUT");
-        if (string.IsNullOrEmpty(outDir)) return;
-
-        foreach (string path in new[] {
-            "game:textures/entity/animal/mammal/hooved/sheep/bighorn-female.png",
-            "game:textures/entity/animal/mammal/hooved/goat/mountain-adult.png",
-            "game:textures/entity/animal/mammal/hooved/pig/eurasian-adult.png",
-            "game:textures/entity/animal/bird/chicken/hen1.png",
-            "game:textures/entity/animal/mammal/wolf/eurasian-adult1.png",
-            // Dark coats of other mods, starting points for hand-painted old coats (DirtTextures.PaintedOldLocation).
-            "tradlivestock:textures/entity/land/cow/black-adult.png",
-            "tradlivestock:textures/entity/land/cow/brown-adult.png",
-            "tradlivestock:textures/entity/land/sheep/black-adult.png",
-            "tradlivestock:textures/entity/land/sheep/brown-adult.png" })
-        {
-            var loc = new AssetLocation(path);
-            var asset = sapi.Assets.TryGet(loc);
-            if (asset == null) { sapi.Logger.Notification("[lwselftest] preview texture {0} not installed", path); continue; }
-
-            var source = new BitmapExternal(asset.Data, asset.Data.Length, sapi.Logger);
-            // Other mods' textures get the mod and the animal in the name: tradlivestock-cow-black-adult.
-            string name = loc.Domain == "game" ? System.IO.Path.GetFileNameWithoutExtension(loc.Path)
-                : $"{loc.Domain}-{loc.Path.Split('/')[^2]}-{System.IO.Path.GetFileNameWithoutExtension(loc.Path)}";
-            void Export(int stage, int ageStage, string suffix)
-            {
-                using var bmp = DirtTextures.PaintBitmap(source, stage, ageStage);
-                using var data = SkiaSharp.SKImage.FromBitmap(bmp).Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, $"{name}-{suffix}.png"), data.ToArray());
-            }
-            for (int stage = 0; stage <= DirtTextures.Stages; stage++) Export(stage, 0, stage.ToString());
-            for (int ageStage = 1; ageStage <= DirtTextures.AgeStages; ageStage++) Export(0, ageStage, "old" + ageStage);
-            Export(2, DirtTextures.AgeStages, "old3-2");
-            sapi.Logger.Notification("[lwselftest] exported dirt and old-age previews for {0}", name);
-        }
-
-        // The greying steps follow the start of old age: none before it, the last one before death.
-        bool stagesOk = EntityBehaviorLivestockAge.AgeLookStage(0.74, 0.75) == 0
-            && EntityBehaviorLivestockAge.AgeLookStage(0.75, 0.75) == 1
-            && EntityBehaviorLivestockAge.AgeLookStage(0.85, 0.75) == 2
-            && EntityBehaviorLivestockAge.AgeLookStage(0.95, 0.75) == 3
-            && EntityBehaviorLivestockAge.AgeLookStage(1.2, 0.75) == 3
-            && EntityBehaviorLivestockAge.AgeLookStage(1, 1) == 1;
-        sapi.Logger.Notification("[lwselftest] old-age look stages — {0}", stagesOk ? "OK" : "FAILED");
-    }
-
-    // Loads the schematic in LW_SELFTEST_SCHEMATIC and reports block codes the game doesn't know.
-    void CheckSchematic()
-    {
-        string? path = Environment.GetEnvironmentVariable("LW_SELFTEST_SCHEMATIC");
-        if (string.IsNullOrEmpty(path)) return;
-
-        string error = "";
-        var schematic = BlockSchematic.LoadFromFile(path, ref error);
-        if (schematic == null)
-        {
-            sapi.Logger.Warning("[lwselftest] schematic failed to load: {0}", error);
-            return;
-        }
-        var missing = schematic.BlockCodes.Values.Where(code => sapi.World.GetBlock(code) == null).ToList();
-        sapi.Logger.Notification("[lwselftest] schematic {0}x{1}x{2}, {3} blocks, unknown codes: {4}",
-            schematic.SizeX, schematic.SizeY, schematic.SizeZ, schematic.Indices.Count, missing.Count == 0 ? "none" : string.Join(", ", missing));
-    }
-
-    void SpawnAndWatch(BlockPos spawn)
-    {
-        int y = sapi.World.BlockAccessor.GetTerrainMapheightAt(spawn) + 1;
-        // 10 ewes close together: mildly crowded, so they soil the ground and some get sick.
-        for (int i = 0; i < 10; i++) watched.Add(Spawn("game:sheep-bighorn-adult-female", spawn, i % 4, y, i / 4));
-        watched.Add(Spawn("game:sheep-bighorn-baby-female", spawn, 0, y, 4));
-        this.spawn = spawn;
-
-        var tasks = watched[0].GetBehavior<Vintagestory.GameContent.EntityBehaviorTaskAI>()?.TaskManager.AllTasks;
-        sapi.Logger.Notification("[lwselftest] AI tasks: seek water {0}, seek shelter {1}",
-            tasks?.Any(t => t is AiTaskLivestockSeekWater) == true ? "added" : "MISSING",
-            tasks?.Any(t => t is AiTaskLivestockSeekShelter) == true ? "added" : "MISSING");
-
     // A side and a top view of an animal's model painted with its coat and the 3 old-age stages
     // (OldCoatRegions: muzzle, spine and legs greyest), as <name>-old3d.png, plus the regions used.
     void ExportOldCoat3D(string code, string outDir)
@@ -696,6 +696,96 @@ public class SelfTest : ModSystem
             regions.Muzzle.Count(m => m), regions.Spine.Count(v => !float.IsNaN(v)), regions.Leg.Count(v => !float.IsNaN(v)));
     }
 
+    // Paints a few vanilla textures with every mud stage and every old-age stage (and an old, dirty
+    // coat) and saves them as PNG into the folder in LW_SELFTEST_OUT, to check how the coats look
+    // without starting a client: name-<mud>.png, name-old<age>.png and name-old3-2.png.
+    void ExportDirtPreviews()
+    {
+        string? outDir = Environment.GetEnvironmentVariable("LW_SELFTEST_OUT");
+        if (string.IsNullOrEmpty(outDir)) return;
+
+        foreach (string path in new[] {
+            "game:textures/entity/animal/mammal/hooved/sheep/bighorn-female.png",
+            "game:textures/entity/animal/mammal/hooved/goat/mountain-adult.png",
+            "game:textures/entity/animal/mammal/hooved/pig/eurasian-adult.png",
+            "game:textures/entity/animal/bird/chicken/hen1.png",
+            "game:textures/entity/animal/mammal/wolf/eurasian-adult1.png",
+            // Dark coats of other mods, starting points for hand-painted old coats (DirtTextures.PaintedOldLocation).
+            "tradlivestock:textures/entity/land/cow/black-adult.png",
+            "tradlivestock:textures/entity/land/cow/brown-adult.png",
+            "tradlivestock:textures/entity/land/sheep/black-adult.png",
+            "tradlivestock:textures/entity/land/sheep/brown-adult.png" })
+        {
+            var loc = new AssetLocation(path);
+            var asset = sapi.Assets.TryGet(loc);
+            if (asset == null) { sapi.Logger.Notification("[lwselftest] preview texture {0} not installed", path); continue; }
+
+            var source = new BitmapExternal(asset.Data, asset.Data.Length, sapi.Logger);
+            // Other mods' textures get the mod and the animal in the name: tradlivestock-cow-black-adult.
+            string name = loc.Domain == "game" ? System.IO.Path.GetFileNameWithoutExtension(loc.Path)
+                : $"{loc.Domain}-{loc.Path.Split('/')[^2]}-{System.IO.Path.GetFileNameWithoutExtension(loc.Path)}";
+            void Export(int stage, int ageStage, string suffix)
+            {
+                using var bmp = DirtTextures.PaintBitmap(source, stage, ageStage);
+                using var data = SkiaSharp.SKImage.FromBitmap(bmp).Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, $"{name}-{suffix}.png"), data.ToArray());
+            }
+            for (int stage = 0; stage <= DirtTextures.Stages; stage++) Export(stage, 0, stage.ToString());
+            for (int ageStage = 1; ageStage <= DirtTextures.AgeStages; ageStage++) Export(0, ageStage, "old" + ageStage);
+            Export(2, DirtTextures.AgeStages, "old3-2");
+            sapi.Logger.Notification("[lwselftest] exported dirt and old-age previews for {0}", name);
+        }
+
+        foreach (string code in new[] {
+            "game:wolf-eurasian-adult-male", "game:bear-brown-adult-male", "game:pig-eurasian-adult-female",
+            "game:sheep-bighorn-adult-female", "game:goat-mountain-adult-female", "game:fox-red-adult-male",
+            "tradlivestock:cow-adult-female",
+            "wolftaming:dog-shepherd-male", "game:sheep-bighorn-adult-male", "game:goat-valais-adult-male", "game:goat-valais-adult-female" })
+        {
+            ExportOldCoat3D(code, outDir);
+        }
+
+        // The greying steps follow the start of old age: none before it, the last one before death.
+        bool stagesOk = EntityBehaviorLivestockAge.AgeLookStage(0.74, 0.75) == 0
+            && EntityBehaviorLivestockAge.AgeLookStage(0.75, 0.75) == 1
+            && EntityBehaviorLivestockAge.AgeLookStage(0.85, 0.75) == 2
+            && EntityBehaviorLivestockAge.AgeLookStage(0.95, 0.75) == 3
+            && EntityBehaviorLivestockAge.AgeLookStage(1.2, 0.75) == 3
+            && EntityBehaviorLivestockAge.AgeLookStage(1, 1) == 1;
+        sapi.Logger.Notification("[lwselftest] old-age look stages — {0}", stagesOk ? "OK" : "FAILED");
+    }
+
+    // Loads the schematic in LW_SELFTEST_SCHEMATIC and reports block codes the game doesn't know.
+    void CheckSchematic()
+    {
+        string? path = Environment.GetEnvironmentVariable("LW_SELFTEST_SCHEMATIC");
+        if (string.IsNullOrEmpty(path)) return;
+
+        string error = "";
+        var schematic = BlockSchematic.LoadFromFile(path, ref error);
+        if (schematic == null)
+        {
+            sapi.Logger.Warning("[lwselftest] schematic failed to load: {0}", error);
+            return;
+        }
+        var missing = schematic.BlockCodes.Values.Where(code => sapi.World.GetBlock(code) == null).ToList();
+        sapi.Logger.Notification("[lwselftest] schematic {0}x{1}x{2}, {3} blocks, unknown codes: {4}",
+            schematic.SizeX, schematic.SizeY, schematic.SizeZ, schematic.Indices.Count, missing.Count == 0 ? "none" : string.Join(", ", missing));
+    }
+
+    void SpawnAndWatch(BlockPos spawn)
+    {
+        int y = sapi.World.BlockAccessor.GetTerrainMapheightAt(spawn) + 1;
+        // 10 ewes close together: mildly crowded, so they soil the ground and some get sick.
+        for (int i = 0; i < 10; i++) watched.Add(Spawn("game:sheep-bighorn-adult-female", spawn, i % 4, y, i / 4));
+        watched.Add(Spawn("game:sheep-bighorn-baby-female", spawn, 0, y, 4));
+        this.spawn = spawn;
+
+        var tasks = watched[0].GetBehavior<Vintagestory.GameContent.EntityBehaviorTaskAI>()?.TaskManager.AllTasks;
+        sapi.Logger.Notification("[lwselftest] AI tasks: seek water {0}, seek shelter {1}",
+            tasks?.Any(t => t is AiTaskLivestockSeekWater) == true ? "added" : "MISSING",
+            tasks?.Any(t => t is AiTaskLivestockSeekShelter) == true ? "added" : "MISSING");
+
         // A full barrel (50 litres) of water next to the flock; the sheep in the hut has none.
         // 9 blocks away by default: beyond the 6-block radius for drinking without walking.
         PlaceWaterBarrel(spawn.AddCopy(0, 0, 0).Set(spawn.X - BarrelDistance, y, spawn.Z), 50);
@@ -736,15 +826,6 @@ public class SelfTest : ModSystem
         sapi.Event.RegisterGameTickListener(_ =>
         {
             step++;
-        foreach (string code in new[] {
-            "game:wolf-eurasian-adult-male", "game:bear-brown-adult-male", "game:pig-eurasian-adult-female",
-            "game:sheep-bighorn-adult-female", "game:goat-mountain-adult-female", "game:fox-red-adult-male",
-            "tradlivestock:cow-adult-female",
-            "wolftaming:dog-shepherd-male", "game:sheep-bighorn-adult-male", "game:goat-valais-adult-male", "game:goat-valais-adult-female" })
-        {
-            ExportOldCoat3D(code, outDir);
-        }
-
             if (step == 1) sapi.Logger.Notification("[lwselftest] muck after digging out its ground: {0}", sapi.World.BlockAccessor.GetBlock(floatingMuck).Code);
             if (step == 2) HeatTest();
             if (step == 3) NightTest();

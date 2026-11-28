@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Server;
 using Vintagestory.API.Util;
@@ -27,6 +30,7 @@ public class livestockwelfareModSystem : ModSystem
         api.RegisterItemClass(ItemChickenCoop.ClassName, typeof(ItemChickenCoop));
         api.RegisterBlockEntityClass(BlockEntityDogBowl.ClassName, typeof(BlockEntityDogBowl));
         api.RegisterBlockEntityClass(BlockEntityHayBale.ClassName, typeof(BlockEntityHayBale));
+        api.RegisterBlockEntityBehaviorClass(BlockEntityBehaviorGroundFood.Code, typeof(BlockEntityBehaviorGroundFood));
         api.RegisterBlockClass(BlockScatteredGrain.ClassName, typeof(BlockScatteredGrain));
         api.RegisterBlockEntityClass(BlockEntityScatteredGrain.ClassName, typeof(BlockEntityScatteredGrain));
         // Added to livestock in code (see the thirst and shelter behaviors), not through JSON.
@@ -51,8 +55,11 @@ public class livestockwelfareModSystem : ModSystem
             // tags; animals that eat meat can still be fed them by hand.
             bool food = collectible?.NutritionProps != null || collectible?.Attributes?["foodTags"].Exists == true;
             if (collectible?.Code == null || (!food && collectible is not BlockLiquidContainerBase)) continue;
+            // Plain dry grass grooms with the same sneak + hold right click: the dry grass bundle feeds.
+            if (collectible.Code.Domain == "game" && collectible.Code.Path == "drygrass") continue;
             collectible.CollectibleBehaviors = collectible.CollectibleBehaviors.Append(new CollectibleBehaviorHandFeed(collectible));
         }
+        RestoreVegetablesOnGround(api);
         if (api is ICoreServerAPI sapi)
         {
             MoveHygieneBeforeHealth(api);
@@ -86,6 +93,35 @@ public class livestockwelfareModSystem : ModSystem
         DogHunting.Start(api);
         beddingPatches = LivestockBedding.Patch(Mod.Info.ModID + ".bedding");
         if (api.ModLoader.IsModEnabled(FeedOrFallowCompat.ModId)) feedOrFallowPatches = FeedOrFallowCompat.Patch(Mod.Info.ModID + ".feedorfallow");
+    }
+
+    // Vegetables set down on the ground feed the animals (BlockEntityBehaviorGroundFood). Pet AI (and
+    // Feverstone Wilds with it) patches vanilla vegetables with "add" on /behaviors, which replaces the
+    // list on the server and drops vanilla's GroundStorable, so they could not be set down any more.
+    // Put it back. Vanilla sets four down side by side (Quadrants); a feeding pile holds twelve, scattered
+    // like seeds (Messy12), for fruit and grain too. Done in code on both sides, so client and server agree.
+    static void RestoreVegetablesOnGround(ICoreAPI api)
+    {
+        const string Properties = "{ layout: 'Messy12', collisionBox: { x1: 0, y1: 0, z1: 0, x2: 1, y2: 0.125, z2: 1 } }";
+        int restored = 0, piled = 0;
+        foreach (var item in api.World.Items)
+        {
+            if (item?.Code is not { Domain: "game" } code
+                || !(code.Path.StartsWith("vegetable-") || code.Path.StartsWith("fruit-") || code.Path.StartsWith("grain-"))) continue;
+            if (item.CollectibleBehaviors.OfType<CollectibleBehaviorGroundStorable>().FirstOrDefault() is { } existing)
+            {
+                if (existing.StorageProps?.Layout != EnumGroundStorageLayout.Quadrants) continue;
+                existing.StorageProps.Layout = EnumGroundStorageLayout.Messy12;
+                piled++;
+                continue;
+            }
+            if (!code.Path.StartsWith("vegetable-")) continue;
+            var groundStorable = new CollectibleBehaviorGroundStorable(item);
+            groundStorable.Initialize(new JsonObject(JToken.Parse(Properties)));
+            item.CollectibleBehaviors = item.CollectibleBehaviors.Append(groundStorable);
+            restored++;
+        }
+        api.Logger.Notification("[livestockwelfare] Vegetables, fruit and grain pile up to twelve on the ground ({0}); set down again where another mod's patch had lost it ({1})", piled, restored);
     }
 
     // Needed by AssetsFinalize (breeding settings) and StartServerSide; loaded by whichever runs first.

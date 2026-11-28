@@ -31,7 +31,7 @@ public class CollectibleBehaviorHandFeed : CollectibleBehavior
         {
             return nursing.WantsHandFeeding && nursing.CanHandFeedWith(slot.Itemstack) ? entity : null;
         }
-        return LivestockTreats.TakesTreats(entity) && LivestockTreats.Eats(entity, slot.Itemstack) && LivestockTreats.Refusal(entity) == null ? entity : null;
+        return LivestockTreats.TakesFromHand(entity) && LivestockTreats.Eats(entity, slot.Itemstack) && LivestockTreats.Refusal(entity) == null ? entity : null;
     }
 
     // Fed by hand at all: an orphaned baby, or an animal that takes treats.
@@ -46,7 +46,7 @@ public class CollectibleBehaviorHandFeed : CollectibleBehavior
         {
             return baby.CanHandFeedWith(slot.Itemstack) ? baby.HandFeedRefusal : null;
         }
-        return LivestockTreats.TakesTreats(entity) && LivestockTreats.Eats(entity, slot.Itemstack) ? LivestockTreats.Refusal(entity) : null;
+        return LivestockTreats.TakesFromHand(entity) && LivestockTreats.Eats(entity, slot.Itemstack) ? LivestockTreats.Refusal(entity) : null;
     }
 
     // The animal stands still and eats while being fed (server side).
