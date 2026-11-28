@@ -99,5 +99,12 @@
 	"tame-fedtoday": "fed today",
 	"block-vegetablepile-*": "Vegetable pile",
 	"blockdesc-vegetablepile-*": "No longer made: set vegetables down on the ground instead (sneak + right click), and pigs and other vegetable eaters eat them from there. Broken, it gives back the vegetables that are left.",
-	"needs-bedding": "Ready to mate, but needs clean straw bedding under a roof"
+	"needs-bedding": "Ready to mate, but needs clean straw bedding under a roof",
+	"riding-exhausted": "Exhausted: won't go faster than a trot until it has rested",
+	"riding-tiring": "Getting tired",
+	"riding-sweaty": "Sweaty: rub it down under a roof",
+	"riding-soaked": "Soaked with sweat: rub it down under a roof, or it may catch a chill",
+	"riding-untamed": "Too wild to be broken in: tame it by hand first",
+	"riding-exhausted-msg": "Your mount is exhausted and slows down. Let it rest.",
+	"rubdown-needs-roof": "Rub it down under a roof, out of the wind and rain."
 }

@@ -1,0 +1,18 @@
+[
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "game:entities/animal/mammal/hooved/elk-tamed.json"},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "game:entities/animal/mammal/hooved/elk-tamed.json"},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "game:entities/animal/mammal/hooved/elk-semitamed.json"},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "game:entities/animal/mammal/hooved/elk-semitamed.json"},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "feverstonewilds:entities/land/horse.json", "dependsOn": [{"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "feverstonewilds:entities/land/horse.json", "dependsOn": [{"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "feverstonewilds:entities/land/taminghorse.json", "dependsOn": [{"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "feverstonewilds:entities/land/taminghorse.json", "dependsOn": [{"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "feverstonewilds:entities/land/bison.json", "dependsOn": [{"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "feverstonewilds:entities/land/bison.json", "dependsOn": [{"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding", "enabledByType": {"*-adult-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding", "enabledByType": {"*-adult-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.riding", "enabledByType": {"*-adult-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus-wild.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.riding", "enabledByType": {"*-adult-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus-wild.json", "dependsOn": [{"modid": "equusferus"}]}
+]

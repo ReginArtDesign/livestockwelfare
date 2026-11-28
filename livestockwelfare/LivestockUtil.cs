@@ -62,14 +62,42 @@ public static class LivestockUtil
     /// suffer from thirst, weather and disease, or need a safe place to sleep, so wild animals don't
     /// die off all over the world. Also kept: animals the player raised into a semi-tamed or tamed
     /// variant (Fauna of the Stone Age cattle, elephants, giant deer: a hand-fed calf grows up
-    /// semi-tamed, still generation 0) and animals that have an owner (vanilla "ownable").
+    /// semi-tamed, still generation 0), animals whose entity type is tagged "semitamed" or "tamed"
+    /// (vanilla elk, Feverstone Wilds horses being broken in) and animals that have an owner
+    /// (vanilla "ownable").
     /// </summary>
     public static bool IsKept(Entity entity) =>
         entity.WatchedAttributes.GetInt("generation") >= (livestockwelfareModSystem.Config?.Hygiene.MuckMinGeneration ?? 1)
-        || entity.Attributes.GetString("origin") == "playerplaced"
+        || IsKeptRegardlessOfGeneration(entity);
+
+    /// <summary>
+    /// <see cref="IsKept"/> without the generation rule: placed, owned, or of a tamed kind. Used where
+    /// a wild-born animal must first be tamed further (EntityBehaviorLivestockRiding: breaking in).
+    /// </summary>
+    public static bool IsKeptRegardlessOfGeneration(Entity entity) =>
+        entity.Attributes.GetString("origin") == "playerplaced"
         || !string.IsNullOrEmpty(entity.WatchedAttributes.GetTreeAttribute(PetAiStatusAttr)?.GetString("owner"))
         || entity.WatchedAttributes.HasAttribute(OwnableAttr)
-        || entity.Properties?.Variant is { } variant && variant.TryGetValue("behavior", out string? tame) && tame is "semitamed" or "tamed";
+        || entity.Properties?.Variant is { } variant && variant.TryGetValue("behavior", out string? tame) && tame is "semitamed" or "tamed"
+        || HasTameTag(entity);
+
+    // The entity tag registry's indexes are set at game start, so the set is built once per game.
+    static ICoreAPI? tameTagsApi;
+    static TagSetFast tameTags;
+
+    static bool HasTameTag(Entity entity)
+    {
+        // Equus Ferus tags its wild horses ("wildhorse-*") "tamed" too: a type named wild stays wild.
+        if (entity.Api is not { } api || entity.Code?.Path.StartsWith("wild") == true) return false;
+        if (tameTagsApi != api)
+        {
+            // An unknown tag (no loaded entity uses it) leaves the set empty: nothing matches.
+            if (api.EntityTagRegistry.TryCreateTagSet(out var set, "tamed", "semitamed") != TagRegistryError.None) set = TagSetFast.Empty;
+            tameTags = set;
+            tameTagsApi = api;
+        }
+        return !tameTags.IsEmpty && entity.Tags.Overlaps(in tameTags);
+    }
 
     // Pet AI keeps the owner's player uid in this tree.
     const string PetAiStatusAttr = "domesticationstatus";

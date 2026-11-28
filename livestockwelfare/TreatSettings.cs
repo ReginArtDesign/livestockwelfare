@@ -34,6 +34,13 @@ public class TreatSettings
             FoodCodes = new[] { "game:vegetable-*" },
             TameFoodCodes = new[] { "game:vegetable-*" },
         },
+        // Riding animals: a wild horse is tamed by hand before it can be broken in (RidingSettings).
+        new()
+        {
+            AnimalCodes = new[] { "feverstonewilds:horse-*", "feverstonewilds:taminghorse-*", "feverstonewilds:bison-*", "equusferus:*" },
+            FoodCodes = new[] { "livestockwelfare:haybale-*", "game:vegetable-carrot","livestockwelfare:drygrassbundle", "feverstonewilds:drygrassbundle" },
+            TameFoodCodes = new[] { "game:vegetable-carrot", "game:fruit-redapple", "game:fruit-yellowapple", "game:fruit-pinkapple", "livestockwelfare:drygrassbundle", "feverstonewilds:drygrassbundle" },
+        },
     };
     /// <summary>
     /// Taming wild animals (those in LureFoods): crouch near one with its food in hand (LureFood.TameFoodCodes)

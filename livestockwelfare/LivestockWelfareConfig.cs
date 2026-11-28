@@ -55,6 +55,11 @@ public class LivestockWelfareConfig
         ["elephant"] = new SpeciesAging { LifespanYearsMin = 10, LifespanYearsMax = 14 },
         ["mammoth"] = new SpeciesAging { LifespanYearsMin = 10, LifespanYearsMax = 14 },
         ["giantdeer"] = new SpeciesAging { LifespanYearsMin = 5, LifespanYearsMax = 7 },
+        // Rideable animals: vanilla elk (patches/elk.json) and Feverstone Wilds horses, donkeys
+        // and bison (patches/othermods/feverstonewilds.json). Donkeys outlive horses.
+        ["elk"] = new SpeciesAging { LifespanYearsMin = 5, LifespanYearsMax = 7 },
+        ["horse"] = new SpeciesAging { LifespanYearsMin = 6, LifespanYearsMax = 9 },
+        ["donkey"] = new SpeciesAging { LifespanYearsMin = 7, LifespanYearsMax = 10 },
         // Fauna of the Stone Age predators and small mammals (patches/othermods/fotsa-predators.json),
         // kept as pets with Tamables: FOTSA.
         ["bigcat"] = new SpeciesAging { LifespanYearsMin = 6, LifespanYearsMax = 9 },
@@ -103,6 +108,8 @@ public class LivestockWelfareConfig
 
     public CarcassSettings Carcasses { get; set; } = new();
 
+    public RidingSettings Riding { get; set; } = new();
+
     public void Sanitize()
     {
         if (OldAgeFraction is < 0.1 or > 1) OldAgeFraction = 0.75;
@@ -127,6 +134,8 @@ public class LivestockWelfareConfig
         ScatteredGrain.Sanitize();
         Carcasses ??= new();
         Carcasses.Sanitize();
+        Riding ??= new();
+        Riding.Sanitize();
     }
 }
 
@@ -381,6 +390,10 @@ public class WeatherSettings
         ["elephant"] = new WeatherTolerance { ColdBelowC = 5, HotAboveC = 35 },
         ["mammoth"] = new WeatherTolerance { ColdBelowC = -30, HotAboveC = 18 },
         ["giantdeer"] = new WeatherTolerance { ColdBelowC = -15, HotAboveC = 24 },
+        // Elk are made for snowy forests; horses take cold well, donkeys come from dry warm lands.
+        ["elk"] = new WeatherTolerance { ColdBelowC = -25, HotAboveC = 24 },
+        ["horse"] = new WeatherTolerance { ColdBelowC = -15, HotAboveC = 30 },
+        ["donkey"] = new WeatherTolerance { ColdBelowC = -5, HotAboveC = 35 },
         // Cave lions, snow leopards, wolves and arctic foxes are made for the cold; civets,
         // pangolins, desert foxes and caracals for the heat.
         ["bigcat"] = new WeatherTolerance { ColdBelowC = 0, HotAboveC = 38 },
@@ -492,6 +505,9 @@ public class ThirstSettings
         ["elephant"] = 8,
         ["mammoth"] = 8,
         ["giantdeer"] = 2.5,
+        ["elk"] = 2.5,
+        ["horse"] = 3,
+        ["donkey"] = 1.5,
         ["bigcat"] = 2.5,
         ["cavelion"] = 2.5,
         ["snowleopard"] = 1.5,

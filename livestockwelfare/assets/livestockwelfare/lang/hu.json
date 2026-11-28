@@ -99,5 +99,12 @@
 	"tame-fedtoday": "ma már evett",
 	"block-vegetablepile-*": "Zöldségkupac",
 	"blockdesc-vegetablepile-*": "Már nem készíthető: helyette tedd le a zöldséget a földre (guggolva jobb klikk), és a disznók meg más zöldségevő állatok onnan eszik meg. Ha lebontod, visszakapod a maradék zöldséget.",
-	"needs-bedding": "Párzásra kész, de tiszta szalmaalom kell neki tető alatt"
+	"needs-bedding": "Párzásra kész, de tiszta szalmaalom kell neki tető alatt",
+	"riding-exhausted": "Kimerült: nem megy gyorsabban ügetésnél, amíg ki nem pihente magát",
+	"riding-tiring": "Kezd elfáradni",
+	"riding-sweaty": "Izzadt: csutakold le tető alatt",
+	"riding-soaked": "Csupa víz az izzadságtól: csutakold le tető alatt, különben megfázhat",
+	"riding-untamed": "Túl vad a betöréshez: előbb szelídítsd meg kézből etetve",
+	"riding-exhausted-msg": "A hátasod kimerült, és lelassít. Hagyd pihenni.",
+	"rubdown-needs-roof": "Tető alatt csutakold le, szélvédett, száraz helyen."
 }

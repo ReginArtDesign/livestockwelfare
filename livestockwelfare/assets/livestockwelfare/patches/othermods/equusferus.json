@@ -1,0 +1,20 @@
+[
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.age", "babyByType": {"*-adult-*": false, "*": true}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.age", "species": "horse", "babyByType": {"*-adult-*": false, "*": true}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.hygiene", "babyByType": {"*-baby-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.hygiene", "species": "horse", "babyByType": {"*-baby-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.shelter", "babyByType": {"*-baby-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.shelter", "species": "horse", "babyByType": {"*-baby-*": true, "*": false}, "walkSpeed": 0.006}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.thirst", "enabledByType": {"*-baby-*": false, "*": true}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.thirst", "species": "horse", "walkSpeed": 0.006, "enabledByType": {"*-baby-*": false, "*": true}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.nursing", "enabledByType": {"*-baby-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.nursing", "species": "horse", "enabledByType": {"*-baby-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.age"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.age", "species": "horse"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.hygiene"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.hygiene", "species": "horse"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.shelter"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.shelter", "species": "horse", "walkSpeed": 0.006}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/client/behaviors/-", "value": {"code": "livestockwelfare.thirst"}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "livestockwelfare.thirst", "species": "horse", "walkSpeed": 0.006}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "dependsOn": [{"modid": "equusferus"}]}
+]

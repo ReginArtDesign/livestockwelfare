@@ -249,6 +249,12 @@ public class EntityBehaviorLivestockShelter : EntityBehavior
             target += settings.SleepOutsideStress;
         }
 
+        // A riding animal left sweaty after work (EntityBehaviorLivestockRiding).
+        if (entity.GetBehavior<EntityBehaviorLivestockRiding>() is { } riding)
+        {
+            target += riding.SweatStress(temperature, (conditions & (Conditions.Wet | Conditions.Snowed)) != 0);
+        }
+
         targetStress = Math.Min(1, target);
         if (conditions != Current) entity.WatchedAttributes.SetInt(ConditionsAttr, (int)conditions);
     }

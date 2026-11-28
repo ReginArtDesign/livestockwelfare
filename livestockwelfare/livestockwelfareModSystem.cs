@@ -24,6 +24,9 @@ public class livestockwelfareModSystem : ModSystem
         api.RegisterEntityBehaviorClass(EntityBehaviorLivestockNursing.Code, typeof(EntityBehaviorLivestockNursing));
         api.RegisterEntityBehaviorClass(EntityBehaviorLivestockMouth.Code, typeof(EntityBehaviorLivestockMouth));
         api.RegisterEntityBehaviorClass(EntityBehaviorLivestockDog.Code, typeof(EntityBehaviorLivestockDog));
+        api.RegisterEntityBehaviorClass(EntityBehaviorLivestockRiding.Code, typeof(EntityBehaviorLivestockRiding));
+        // Both sides need it (the rider's client picks the gait); once per process in singleplayer.
+        ridingPatches ??= EntityBehaviorLivestockRiding.Patch(Mod.Info.ModID + ".riding");
         api.RegisterCollectibleBehaviorClass(CollectibleBehaviorGroom.Code, typeof(CollectibleBehaviorGroom));
         api.RegisterCollectibleBehaviorClass(CollectibleBehaviorHandFeed.Code, typeof(CollectibleBehaviorHandFeed));
         api.RegisterBlockBehaviorClass(BlockBehaviorMuckNeedsGround.Code, typeof(BlockBehaviorMuckNeedsGround));
@@ -172,11 +175,14 @@ public class livestockwelfareModSystem : ModSystem
 
     HarmonyLib.Harmony? beddingPatches;
     HarmonyLib.Harmony? feedOrFallowPatches;
+    static HarmonyLib.Harmony? ridingPatches;
 
     public override void Dispose()
     {
         beddingPatches?.UnpatchAll(beddingPatches.Id);
         feedOrFallowPatches?.UnpatchAll(feedOrFallowPatches.Id);
+        ridingPatches?.UnpatchAll(ridingPatches.Id);
+        ridingPatches = null;
         Config = null;
         DogHunting.Clear();
         // The client texture atlas is rebuilt for every world, so cached positions become invalid.

@@ -1,5 +1,6 @@
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -45,18 +46,26 @@ public class CollectibleBehaviorGroom : CollectibleBehavior
     }
 
     // Babies and chickens keep clean without help, so dry grass works as usual on them (e.g. feeding).
+    // A sweaty riding animal can be rubbed down even when it is clean.
     static EntityBehaviorLivestockHygiene? Target(EntitySelection? entitySel) =>
-        entitySel?.Entity is { Alive: true } e && e.GetBehavior<EntityBehaviorLivestockHygiene>() is { CanBeGroomed: true } hygiene ? hygiene : null;
+        entitySel?.Entity is { Alive: true } e && e.GetBehavior<EntityBehaviorLivestockHygiene>() is { } hygiene
+        && (hygiene.CanBeGroomed || e.GetBehavior<EntityBehaviorLivestockRiding>() is { Sweaty: true }) ? hygiene : null;
+
+    // Riding animals stand while groomed: a horse doesn't lie down for a rub-down.
+    static string HoldAnimation(Entity animal) =>
+        animal.HasBehavior<EntityBehaviorLivestockRiding>() ? "idle" : EntityBehaviorLivestockHygiene.RestAnimation;
 
     public override void OnHeldInteractStart(ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel, bool firstEvent, ref EnumHandHandling handHandling, ref EnumHandling handling)
     {
-        if (!firstEvent || !Sneaking(byEntity) || Target(entitySel) is not { } hygiene) return;
+        // Also the repeated starts while the button stays held after a stroke: otherwise the animal's own
+        // interaction runs then (a horse lets the player mount it).
+        if (!Sneaking(byEntity) || Target(entitySel) is not { } hygiene) return;
 
-        // Take over the click, so the animal is not fed or petted instead.
+        // Take over the click, so the animal is not fed, petted or mounted instead.
         handHandling = EnumHandHandling.PreventDefault;
         handling = EnumHandling.PreventSubsequent;
         byEntity.World.PlaySoundAt(Sound, entitySel.Entity, (byEntity as EntityPlayer)?.Player, randomizePitch: true, range: 12);
-        if (byEntity.World.Side == EnumAppSide.Server) hygiene.HoldStill(LieDownSeconds, EntityBehaviorLivestockHygiene.RestAnimation);
+        if (byEntity.World.Side == EnumAppSide.Server) hygiene.HoldStill(LieDownSeconds, HoldAnimation(entitySel.Entity));
     }
 
     public override bool OnHeldInteractStep(float secondsUsed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel, ref EnumHandling handling)
@@ -65,7 +74,7 @@ public class CollectibleBehaviorGroom : CollectibleBehavior
 
         handling = EnumHandling.PreventSubsequent;
         if (byEntity.World.Side == EnumAppSide.Client) SpawnDust(byEntity.World, entitySel.Entity);
-        else hygiene.HoldStill(LieDownSeconds, EntityBehaviorLivestockHygiene.RestAnimation);
+        else hygiene.HoldStill(LieDownSeconds, HoldAnimation(entitySel.Entity));
         return secondsUsed < groomSeconds;
     }
 
@@ -80,11 +89,18 @@ public class CollectibleBehaviorGroom : CollectibleBehavior
         var settings = livestockwelfareModSystem.Config?.Hygiene;
         if (settings is not { Enabled: true }) return;
 
+        var player = (byEntity as EntityPlayer)?.Player as IServerPlayer;
+        var riding = entitySel.Entity.GetBehavior<EntityBehaviorLivestockRiding>();
         bool groomed = hygiene.Groom(settings.GroomFilthReduction * filthMultiplier);
-        if (hygiene.Filth <= 0) hygiene.StopHoldingStill();
+        bool needsRoof = false;
+        if (riding != null && riding.RubDown(out needsRoof)) groomed = true;
+        else if (needsRoof)
+        {
+            player?.SendIngameError("livestockwelfare-rubdown", Lang.GetL(player.LanguageCode, "livestockwelfare:rubdown-needs-roof"));
+        }
+        if (hygiene.Filth <= 0 && riding?.Sweaty != true) hygiene.StopHoldingStill();
         if (!groomed) return;
 
-        var player = (byEntity as EntityPlayer)?.Player as IServerPlayer;
         bool creative = player?.WorldData.CurrentGameMode == EnumGameMode.Creative;
         if (wearsOut)
         {

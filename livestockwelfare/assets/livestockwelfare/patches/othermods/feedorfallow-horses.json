@@ -1,0 +1,8 @@
+[
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "feedorfallow", "minGenerationByType": {"*-tamed-*": 0, "*": 1}}, "file": "feverstonewilds:entities/land/horse.json", "side": "Server", "dependsOn": [{"modid": "feedorfallow"}, {"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "feedorfallow", "minGeneration": 0}, "file": "feverstonewilds:entities/land/taminghorse.json", "side": "Server", "dependsOn": [{"modid": "feedorfallow"}, {"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "feedorfallow", "minGenerationByType": {"*-tamed-*": 0, "*": 1}}, "file": "feverstonewilds:entities/land/bison.json", "side": "Server", "dependsOn": [{"modid": "feedorfallow"}, {"modid": "feverstonewilds"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "feedorfallow", "enabledByType": {"*-adult-*": true, "*": false}, "minGeneration": 0}, "file": "equusferus:entities/ferus/ferus.json", "side": "Server", "dependsOn": [{"modid": "feedorfallow"}, {"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "feedorfallow", "minGeneration": 0}, "file": "equusferus:entities/ferus/ferus-unhandled.json", "side": "Server", "dependsOn": [{"modid": "feedorfallow"}, {"modid": "equusferus"}]},
+	{"op": "add", "path": "/server/behaviors/-", "value": {"code": "feedorfallow", "enabledByType": {"*-adult-*": true, "*": false}}, "file": "equusferus:entities/ferus/ferus-wild.json", "side": "Server", "dependsOn": [{"modid": "feedorfallow"}, {"modid": "equusferus"}]}
+]
