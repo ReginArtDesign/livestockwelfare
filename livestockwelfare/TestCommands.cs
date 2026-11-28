@@ -49,7 +49,7 @@ public class TestCommands : ModSystem
                 .HandleWith(Info)
             .EndSubCommand()
             .BeginSubCommand("set")
-                .WithDescription("Changes the animals near you: dirty|thirsty|stress|hungry|sweaty 0..1, steam [0|1], sick, old [1..3], age <years>, clear")
+                .WithDescription("Changes the animals near you: dirty|thirsty|stress|hungry|sweaty 0..1, steam [0|1], sick, serious, old [1..3], age <years>, clear")
                 .WithArgs(parsers.Word("what"), parsers.OptionalDouble("value", 1))
                 .HandleWith(Set)
             .EndSubCommand();
@@ -207,7 +207,21 @@ public class TestCommands : ModSystem
             "thirsty" => e => e.WatchedAttributes.SetFloat(ThirstAttr, value),
             "stress" => e => e.WatchedAttributes.SetFloat(StressAttr, value),
             "hungry" => e => { if (e.HasBehavior<EntityBehaviorLivestockNursing>()) e.WatchedAttributes.SetFloat(NourishedAttr, 1 - value); },
-            "sick" => e => e.GetBehavior<EntityBehaviorLivestockHygiene>()?.Infect(),
+            // Even one that just recovered and would be immune for a few days.
+            "sick" => e =>
+            {
+                e.WatchedAttributes.RemoveAttribute("lwImmuneUntilDays");
+                e.GetBehavior<EntityBehaviorLivestockHygiene>()?.Infect();
+            },
+            // Seriously sick at once (kept animals only; a wild one goes back to mild at its next update).
+            "serious" => e =>
+            {
+                e.WatchedAttributes.RemoveAttribute("lwImmuneUntilDays");
+                e.GetBehavior<EntityBehaviorLivestockHygiene>()?.Infect();
+                if (!e.WatchedAttributes.GetBool(SickAttr)) return;
+                e.WatchedAttributes.SetDouble("lwSickSinceDays", days - 10);
+                e.WatchedAttributes.SetBool("lwSickSerious", true);
+            },
             // Riding animals only: drops of sweat, steam in the cold.
             "sweaty" => e => { if (e.HasBehavior<EntityBehaviorLivestockRiding>()) e.WatchedAttributes.SetFloat("lwSweat", value); },
             // Steam off a sweaty one whatever the weather (0 turns it off again).
@@ -230,7 +244,7 @@ public class TestCommands : ModSystem
             },
             _ => null
         };
-        if (change == null) return TextCommandResult.Error("Unknown: " + what + ". Use dirty, thirsty, stress, hungry, sweaty, steam, sick, old, age, clear.");
+        if (change == null) return TextCommandResult.Error("Unknown: " + what + ". Use dirty, thirsty, stress, hungry, sweaty, steam, sick, serious, old, age, clear.");
 
         int count = 0;
         foreach (var e in Nearby(args)) { change(e); count++; }

@@ -9,7 +9,8 @@ namespace livestockwelfare;
 /// Added in code to food and liquid containers: sneak + hold right click on a hungry lamb, kid or
 /// piglet that cannot suckle feeds it by hand (see EntityBehaviorLivestockNursing.HandFeed). The baby
 /// stands still and eats while the player holds the food out. Animals that take treats (chickens, see
-/// TreatSettings) take a bit of their food the same way. Anywhere else the item works as usual
+/// TreatSettings) take a bit of their food the same way, and a sick animal its medicine
+/// (LivestockMedicine, also added to herbs that aren't food). Anywhere else the item works as usual
 /// (eating, drinking, milking).
 /// </summary>
 public class CollectibleBehaviorHandFeed : CollectibleBehavior
@@ -27,6 +28,8 @@ public class CollectibleBehaviorHandFeed : CollectibleBehavior
     static Entity? Target(ItemSlot slot, EntityAgent byEntity, EntitySelection? entitySel)
     {
         if (!byEntity.Controls.ShiftKey || entitySel?.Entity is not { } entity) return null;
+        // Medicine for a sick animal comes first: a herb or potion isn't its food anyway.
+        if (LivestockMedicine.WouldTake(entity, slot.Itemstack)) return entity;
         if (entity.GetBehavior<EntityBehaviorLivestockNursing>() is { } nursing)
         {
             return nursing.WantsHandFeeding && nursing.CanHandFeedWith(slot.Itemstack) ? entity : null;
@@ -34,14 +37,27 @@ public class CollectibleBehaviorHandFeed : CollectibleBehavior
         return LivestockTreats.TakesFromHand(entity) && LivestockTreats.Eats(entity, slot.Itemstack) && LivestockTreats.Refusal(entity) == null ? entity : null;
     }
 
-    // Fed by hand at all: an orphaned baby, or an animal that takes treats.
-    static bool HandFed(EntitySelection? entitySel) =>
-        entitySel?.Entity is { } entity && (entity.HasBehavior<EntityBehaviorLivestockNursing>() || LivestockTreats.TakesTreats(entity));
+    // Fed by hand at all: an orphaned baby, an animal that takes treats, or medicine for any animal that falls sick.
+    static bool HandFed(ItemSlot slot, EntitySelection? entitySel) =>
+        entitySel?.Entity is { } entity && (entity.HasBehavior<EntityBehaviorLivestockNursing>() || LivestockTreats.TakesFromHand(entity)
+            || LivestockMedicine.CanTreat(entity) && LivestockMedicine.IsRemedy(slot.Itemstack, out _));
 
     // Food it would eat, but not now: the reason (a lang key).
     static string? Refusal(ItemSlot slot, EntitySelection? entitySel)
     {
         if (entitySel?.Entity is not { } entity) return null;
+        // Medicine it doesn't need now (not sick), unless it is also food it eats by hand: then the food's reason.
+        if (LivestockMedicine.Refusal(entity, slot.Itemstack) is { } medicineReason && !IsHandFood(slot, entity)) return medicineReason;
+        return FoodRefusal(slot, entity);
+    }
+
+    static bool IsHandFood(ItemSlot slot, Entity entity) =>
+        entity.GetBehavior<EntityBehaviorLivestockNursing>() is { } baby
+            ? baby.CanHandFeedWith(slot.Itemstack)
+            : LivestockTreats.TakesFromHand(entity) && LivestockTreats.Eats(entity, slot.Itemstack);
+
+    static string? FoodRefusal(ItemSlot slot, Entity entity)
+    {
         if (entity.GetBehavior<EntityBehaviorLivestockNursing>() is { } baby)
         {
             return baby.CanHandFeedWith(slot.Itemstack) ? baby.HandFeedRefusal : null;
@@ -92,7 +108,7 @@ public class CollectibleBehaviorHandFeed : CollectibleBehavior
 
     public override bool OnHeldInteractStep(float secondsUsed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel, ref EnumHandling handling)
     {
-        if (!byEntity.Controls.ShiftKey || !HandFed(entitySel))
+        if (!byEntity.Controls.ShiftKey || !HandFed(slot, entitySel))
         {
             return true;
         }
@@ -105,13 +121,14 @@ public class CollectibleBehaviorHandFeed : CollectibleBehavior
 
     public override void OnHeldInteractStop(float secondsUsed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel, ref EnumHandling handling)
     {
-        if (!byEntity.Controls.ShiftKey || !HandFed(entitySel)) return;
+        if (!byEntity.Controls.ShiftKey || !HandFed(slot, entitySel)) return;
 
         handling = EnumHandling.PreventSubsequent;
         if (byEntity.World.Side != EnumAppSide.Server) return;
         if (secondsUsed < FeedSeconds - 0.1f) return;
         if (Target(slot, byEntity, entitySel) is not { } entity) return;
-        if (entity.GetBehavior<EntityBehaviorLivestockNursing>() is { } nursing) nursing.HandFeed(slot, byEntity);
+        if (LivestockMedicine.WouldTake(entity, slot.Itemstack)) LivestockMedicine.Give(entity, slot, byEntity);
+        else if (entity.GetBehavior<EntityBehaviorLivestockNursing>() is { } nursing) nursing.HandFeed(slot, byEntity);
         else LivestockTreats.HandFeed(entity, slot, byEntity);
     }
 

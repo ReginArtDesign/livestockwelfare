@@ -30,6 +30,11 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
     const string LastUpdateAttr = "lwHygieneLastHours";
     // Badly sick animal lying on the ground until it recovers or dies.
     const string CollapsedAttr = "lwCollapsed";
+    // Herbal medicine (MedicineSettings): when it fell sick, whether the illness has turned serious,
+    // and until when a herb given for a serious illness keeps it from losing health.
+    const string SickSinceAttr = "lwSickSinceDays";
+    const string SeriousAttr = "lwSickSerious";
+    const string ReliefUntilAttr = "lwSickReliefUntilHours";
 
     const float CheckIntervalSeconds = 5;
     // Longer gaps (e.g. the chunk was unloaded) are not simulated: the surroundings back then are unknown.
@@ -195,6 +200,12 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
     public bool CanBeGroomed => !KeptClean && !SelfCleaning;
     public bool IsSick => entity.WatchedAttributes.GetBool(SickAttr);
     public bool IsCollapsed => entity.WatchedAttributes.GetBool(CollapsedAttr);
+    /// <summary>Seriously ill: only medicine cures it (MedicineSettings).</summary>
+    public bool IsSeriouslySick => IsSick && entity.WatchedAttributes.GetBool(SeriousAttr);
+    /// <summary>A herb given for a serious illness still keeps it from losing health.</summary>
+    public bool IsRelieved => entity.WatchedAttributes.GetDouble(ReliefUntilAttr) > entity.World.Calendar.TotalHours;
+
+    static MedicineSettings? Medicine => livestockwelfareModSystem.Config?.Medicine is { Enabled: true } medicine ? medicine : null;
 
     float WeatherStress => entity.GetBehavior<EntityBehaviorLivestockShelter>()?.Stress ?? 0;
 
@@ -464,7 +475,13 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
 
     void UpdateSick(HygieneSettings settings, double hours)
     {
-        if (Roll(settings.RecoveryChancePerDay * (1 - Filth) * (1 - WeatherStress), hours))
+        var health = entity.GetBehavior<EntityBehaviorHealth>();
+        bool kept = LivestockUtil.IsKept(entity);
+        UpdateSeriousness(health, kept);
+
+        // A serious illness passes on its own only if the config allows it (by default it needs medicine).
+        double recoveryChance = IsSeriouslySick ? Medicine?.SeriousRecoveryChancePerDay ?? settings.RecoveryChancePerDay : settings.RecoveryChancePerDay;
+        if (Roll(recoveryChance * (1 - Filth) * (1 - WeatherStress), hours))
         {
             Recover(settings.ImmunityDays);
             return;
@@ -474,8 +491,9 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
         SpreadDisease(settings, hours);
 
         // A sick wild animal can still pass the illness on, but it doesn't die of it.
-        var health = entity.GetBehavior<EntityBehaviorHealth>();
-        if (health == null || !LivestockUtil.IsKept(entity)) return;
+        if (health == null || !kept) return;
+        // A herb given for a serious illness: no health lost for a while.
+        if (IsRelieved) return;
 
         LivestockUtil.Harm(entity, health, settings.SickDamagePerDay * hours / 24, LivestockUtil.DiseaseDeathCause, $"disease (filth {Filth:0.00})");
         if (entity.Alive && !IsCollapsed && health.Health <= health.MaxHealth * settings.CollapseHealthFraction)
@@ -484,6 +502,55 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
             LieDown();
         }
     }
+
+    // A mild illness turns serious after a few days, or once the animal is badly weakened. Only kept
+    // animals: a wild one can't be treated, and doesn't die of it anyway.
+    void UpdateSeriousness(EntityBehaviorHealth? health, bool kept)
+    {
+        var attrs = entity.WatchedAttributes;
+        // Animals that fell sick before this version, or while medicine was off: their illness starts now.
+        if (!attrs.HasAttribute(SickSinceAttr)) attrs.SetDouble(SickSinceAttr, entity.World.Calendar.TotalDays);
+        if (Medicine is not { } medicine || !kept)
+        {
+            if (attrs.GetBool(SeriousAttr)) attrs.SetBool(SeriousAttr, false);
+            return;
+        }
+        if (attrs.GetBool(SeriousAttr)) return;
+
+        bool weak = health != null && health.Health < health.MaxHealth * medicine.SeriousBelowHealthFraction;
+        if (IsCollapsed || weak || entity.World.Calendar.TotalDays - attrs.GetDouble(SickSinceAttr) >= medicine.SeriousAfterDays)
+        {
+            entity.World.Logger.Debug("[livestockwelfare] {0} #{1}: illness turned serious", entity.Code.Path, entity.EntityId);
+            attrs.SetBool(SeriousAttr, true);
+        }
+    }
+
+    /// <summary>
+    /// Server: medicine fed by hand. A strong remedy cures any illness; a mild one (a herb) cures a
+    /// mild illness, and keeps a serious one from doing harm for a while
+    /// (MedicineSettings.MildRemedyReliefHours). Returns whether the animal took it.
+    /// </summary>
+    public bool Treat(bool strong)
+    {
+        if (!IsSick || Settings is not { } settings) return false;
+        if (strong || !IsSeriouslySick)
+        {
+            Recover(settings.ImmunityDays);
+            return true;
+        }
+        if (IsRelieved) return false;
+        entity.WatchedAttributes.SetDouble(ReliefUntilAttr, entity.World.Calendar.TotalHours + (Medicine?.MildRemedyReliefHours ?? 0));
+        return true;
+    }
+
+    /// <summary>
+    /// Why the animal turns down this medicine now (a lang key), or null if it would take it: not
+    /// sick, or a herb it already had for its serious illness.
+    /// </summary>
+    public string? MedicineRefusal(bool strong) =>
+        !IsSick ? "livestockwelfare:medicine-notsick"
+        : !strong && IsSeriouslySick && IsRelieved ? "livestockwelfare:medicine-relieved"
+        : null;
 
     void SpreadDisease(HygieneSettings settings, double hours)
     {
@@ -537,6 +604,9 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
             entity.Code.Path, entity.EntityId, cause, Filth, WeatherStress);
         entity.WatchedAttributes.SetBool(SickAttr, true);
         entity.WatchedAttributes.SetString(SickCauseAttr, cause);
+        entity.WatchedAttributes.SetDouble(SickSinceAttr, entity.World.Calendar.TotalDays);
+        entity.WatchedAttributes.SetBool(SeriousAttr, false);
+        entity.WatchedAttributes.RemoveAttribute(ReliefUntilAttr);
         LivestockUtil.SetRegenBlocked(entity, "sick", true);
         LivestockUtil.BlockBreeding(entity);
     }
@@ -545,6 +615,9 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
     {
         entity.WatchedAttributes.SetBool(SickAttr, false);
         entity.WatchedAttributes.RemoveAttribute(SickCauseAttr);
+        entity.WatchedAttributes.RemoveAttribute(SickSinceAttr);
+        entity.WatchedAttributes.RemoveAttribute(SeriousAttr);
+        entity.WatchedAttributes.RemoveAttribute(ReliefUntilAttr);
         entity.WatchedAttributes.SetDouble(ImmuneUntilAttr, entity.World.Calendar.TotalDays + immunityDays);
         LivestockUtil.SetRegenBlocked(entity, "sick", false);
         if (IsCollapsed) StandUp();
@@ -756,12 +829,13 @@ public class EntityBehaviorLivestockHygiene : EntityBehavior
         var parts = new StringBuilder();
         if (IsSick)
         {
-            parts.Append(LivestockUtil.Translate(langCode, "livestockwelfare:sick"));
+            parts.Append(LivestockUtil.Translate(langCode, IsSeriouslySick ? "livestockwelfare:sick-serious" : "livestockwelfare:sick"));
             if (entity.WatchedAttributes.GetString(SickCauseAttr) is { Length: > 0 } cause)
             {
                 parts.Append(" (").Append(LivestockUtil.Translate(langCode, "livestockwelfare:sick-" + cause)).Append(')');
             }
             parts.Append(", ");
+            if (IsSeriouslySick && IsRelieved) parts.Append(LivestockUtil.Translate(langCode, "livestockwelfare:sick-relieved")).Append(", ");
         }
         if (IsCollapsed) parts.Append(LivestockUtil.Translate(langCode, "livestockwelfare:collapsed")).Append(", ");
         // Babies with a mother are never dirty, so only their sickness is worth showing.

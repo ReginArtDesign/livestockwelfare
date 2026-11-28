@@ -1,0 +1,41 @@
+{
+	// Medicine for seriously sick animals, fed by hand (sneak + hold right click). A bolus is the
+	// old vet's pill: medicinal herbs pounded with honey into a ball an animal swallows whole.
+	code: "herbalbolus",
+	class: "Item",
+	maxstacksize: 32,
+	shape: { base: "game:item/resource/bait-dough" },
+	textures: {
+		flaxbread: { base: "game:block/plant/moss" }
+	},
+	attributes: {
+		livestockwelfareRemedy: "strong",
+		handbook: { groupBy: ["herbalbolus"] }
+	},
+	creativeinventory: { "general": ["*"], "items": ["*"], "livestockwelfare": ["*"] },
+	materialDensity: 600,
+	transitionableProps: [
+		{
+			type: "Perish",
+			freshHours: { avg: 720 },
+			transitionHours: { avg: 168 },
+			transitionedStack: { type: "item", code: "game:rot" },
+			transitionRatio: 0.5
+		}
+	],
+	guiTransform: {
+		rotation: { x: -47, y: -28, z: 4 },
+		origin: { x: 0.5, y: 0, z: 0.5 },
+		scale: 6
+	},
+	groundTransform: {
+		origin: { x: 0.5, y: 0, z: 0.5 },
+		scale: 5
+	},
+	tpHandTransform: {
+		translation: { x: -0.78, y: -0.15, z: -0.6 },
+		rotation: { x: 90, y: -37, z: 0 },
+		origin: { x: 0.5, y: 0, z: 0.5 },
+		scale: 0.85
+	}
+}

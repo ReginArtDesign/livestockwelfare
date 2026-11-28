@@ -90,6 +90,8 @@ public class LivestockWelfareConfig
 
     public HygieneSettings Hygiene { get; set; } = new();
 
+    public MedicineSettings Medicine { get; set; } = new();
+
     public WeatherSettings Weather { get; set; } = new();
 
     public ThirstSettings Thirst { get; set; } = new();
@@ -119,6 +121,8 @@ public class LivestockWelfareConfig
             if (aging.LifespanYearsMax < aging.LifespanYearsMin) aging.LifespanYearsMax = aging.LifespanYearsMin;
         }
         Hygiene.Sanitize();
+        Medicine ??= new();
+        Medicine.Sanitize();
         Weather.Sanitize();
         Thirst.Sanitize();
         Babies ??= new();

@@ -62,6 +62,12 @@ public class livestockwelfareModSystem : ModSystem
             if (collectible.Code.Domain == "game" && collectible.Code.Path == "drygrass") continue;
             collectible.CollectibleBehaviors = collectible.CollectibleBehaviors.Append(new CollectibleBehaviorHandFeed(collectible));
         }
+        // Medicine for sick animals that isn't food (herbs, the herbal bolus) is given by hand too.
+        foreach (var remedy in LivestockMedicine.Register(api))
+        {
+            if (remedy.CollectibleBehaviors.Any(b => b is CollectibleBehaviorHandFeed)) continue;
+            remedy.CollectibleBehaviors = remedy.CollectibleBehaviors.Append(new CollectibleBehaviorHandFeed(remedy));
+        }
         RestoreVegetablesOnGround(api);
         if (api is ICoreServerAPI sapi)
         {
