@@ -259,6 +259,19 @@ public class BabySettings
     /// <summary>Nourishment from one food item (e.g. grain) given by hand.</summary>
     public double HandFeedFoodNourishment { get; set; } = 0.2;
 
+    /// <summary>
+    /// For this many in-game days an orphan stays by its dead mother's body, and follows the player
+    /// carrying it (a Butchering mod body); meanwhile it doesn't run from players. 0 turns it off.
+    /// </summary>
+    public double OrphanGrievingDays { get; set; } = 2;
+    /// <summary>How far away (blocks) an orphan still finds its mother's body or the player carrying it.</summary>
+    public int OrphanFollowRange { get; set; } = 32;
+    /// <summary>
+    /// A wild orphan fed by hand gets at least this generation, as if raised by the player: 2 can be
+    /// led on a rope, 3 no longer runs from people (vanilla lambs and piglets). 0: no change.
+    /// </summary>
+    public int HandRaisedGeneration { get; set; } = 3;
+
     /// <summary>A sick mother gives this much milk compared to a healthy one.</summary>
     public double SickMotherMilk { get; set; } = 0.5;
     /// <summary>A mother at 100% weather stress gives this much less milk.</summary>
@@ -288,6 +301,9 @@ public class BabySettings
         HandFeedMilkLitres = Math.Clamp(HandFeedMilkLitres, 0.1, 10);
         HandFeedMilkNourishment = Math.Clamp(HandFeedMilkNourishment, 0, 1);
         HandFeedFoodNourishment = Math.Clamp(HandFeedFoodNourishment, 0, 1);
+        OrphanGrievingDays = Math.Clamp(OrphanGrievingDays, 0, 30);
+        OrphanFollowRange = Math.Clamp(OrphanFollowRange, 4, 64);
+        HandRaisedGeneration = Math.Clamp(HandRaisedGeneration, 0, 10);
         SickMotherMilk = Math.Clamp(SickMotherMilk, 0, 1);
         StressedMotherMilkLoss = Math.Clamp(StressedMotherMilkLoss, 0, 1);
         SickMotherContagionPerDay = Math.Clamp(SickMotherContagionPerDay, 0, 1);

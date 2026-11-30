@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -19,13 +20,21 @@ namespace livestockwelfare;
 /// learned to eat from one, by spending a few days with its mother or by being fed by hand. Until
 /// then a motherless baby needs the player: sneak + right click with milk or its food. Poorly fed
 /// babies grow more slowly; starving ones stop healing and slowly lose health. A sick mother can pass
-/// her illness on to the baby she feeds.
+/// her illness on to the baby she feeds. An orphan stays by its dead mother's body for a while, and
+/// follows it when the player carries it away (AiTaskLivestockFollowMother); fed by hand, a wild one
+/// is raised as the player's own (BabySettings.HandRaisedGeneration).
 /// </summary>
 public class EntityBehaviorLivestockNursing : EntityBehavior
 {
     public const string Code = "livestockwelfare.nursing";
 
     const string MotherIdAttr = "lwMotherId";
+    // The orphan's dead mother, since when it is an orphan, and set once it was fed by hand since.
+    const string DeadMotherIdAttr = "lwDeadMotherId";
+    const string OrphanSinceAttr = "lwOrphanSinceHours";
+    const string GriefOverAttr = "lwGriefOver";
+    /// <summary>Synced for the info text: AiTaskLivestockFollowMother.Grief.</summary>
+    public const string GrievingAttr = "lwGrieving";
     // Set when the mother died: orphans never adopt another female.
     public const string OrphanAttr = "lwOrphan";
     const string NourishedAttr = "lwNourished";
@@ -80,7 +89,53 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
         if (entity.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager is { } tasks)
         {
             tasks.OnShouldExecuteTask += task => task is not AiTaskSeekFoodAndEat || KnowsTrough;
+            AddFollowMother(tasks);
         }
+    }
+
+    // Above vanilla running from players (1.5) and staying close to the herd's females (1.4).
+    const float FollowMotherPriority = 1.6f;
+
+    void AddFollowMother(AiTaskManager tasks)
+    {
+        if (entity is not EntityAgent agent) return;
+        bool canRun = entity.Properties.Client?.Animations?.Any(a => a.Code == "run") == true;
+        AiTaskLivestockFollowMother? follow = null;
+        LivestockUtil.AddAiTask(agent, AiTaskLivestockFollowMother.Code, FollowMotherPriority, canRun ? 0.02f : 0.012f, 0, 0,
+            (taskConfig, aiConfig) => follow = new AiTaskLivestockFollowMother(agent, taskConfig, aiConfig), canRun ? "run" : "walk");
+        // By its mother's body it doesn't run from players (it still runs when hurt or from predators).
+        tasks.OnShouldExecuteTask += task => task is not (AiTaskFleeEntity or AiTaskFleeEntityR) || follow?.KeepsFromFleeing != true;
+    }
+
+    /// <summary>Whether this baby takes the animal with this id for its mother (for OrphanFollowsMother).</summary>
+    public static bool IsBabyOf(Entity baby, long motherId) =>
+        baby.HasBehavior<EntityBehaviorLivestockNursing>() && !baby.WatchedAttributes.GetBool(OrphanAttr)
+        && baby.WatchedAttributes.GetLong(MotherIdAttr) == motherId;
+
+    /// <summary>Server: its mother has died. It never adopts another female, and grieves for her for a while.</summary>
+    public static void MakeOrphan(Entity baby, long motherId)
+    {
+        var attrs = baby.WatchedAttributes;
+        if (attrs.GetBool(OrphanAttr)) return;
+        attrs.SetBool(OrphanAttr, true);
+        attrs.RemoveAttribute(MotherIdAttr);
+        attrs.SetLong(DeadMotherIdAttr, motherId);
+        attrs.SetDouble(OrphanSinceAttr, baby.World.Calendar.TotalHours);
+        attrs.SetInt(StateAttr, (int)NursingState.Orphan);
+        baby.World.Logger.Debug("[livestockwelfare] {0} #{1} lost its mother #{2}", baby.Code.Path, baby.EntityId, motherId);
+    }
+
+    /// <summary>
+    /// The dead mother it still grieves for (stays by or follows her body), or 0: not an orphan, over
+    /// BabySettings.OrphanGrievingDays ago, or fed by hand since.
+    /// </summary>
+    public static long GrievedMotherId(Entity baby)
+    {
+        var attrs = baby.WatchedAttributes;
+        if (!baby.Alive || !attrs.GetBool(OrphanAttr) || attrs.GetBool(GriefOverAttr) || LivestockUtil.BabySettings is not { } settings) return 0;
+        long motherId = attrs.GetLong(DeadMotherIdAttr);
+        if (motherId == 0) return 0;
+        return baby.World.Calendar.TotalHours - attrs.GetDouble(OrphanSinceAttr) < settings.OrphanGrievingDays * 24 ? motherId : 0;
     }
 
     bool KnowsTrough => LivestockUtil.BabySettings == null || entity.WatchedAttributes.GetBool(KnowsTroughAttr);
@@ -110,8 +165,14 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
     /// <summary>The nearest living adult female of this species within the range.</summary>
     Entity? FindFemale(float range) =>
         entity.World.GetNearestEntity(entity.Pos.XYZ, range, 2, e =>
-            e != entity && e.Alive && e.Code.Path.EndsWith("-female")
+            e != entity && e.Alive && IsFemale(e)
             && e.GetBehavior<EntityBehaviorLivestockAge>() is { IsBaby: false } age && age.Species == species);
+
+    // Vanilla ends the code with the gender ("sheep-bighorn-adult-female"); Fauna of the Stone Age puts
+    // it in the middle ("bovinae-adult-female-bospriscus"), so the "gender" variant is checked too.
+    static bool IsFemale(Entity e) =>
+        e.Code.Path.EndsWith("-female")
+        || e.Properties.Variant != null && e.Properties.Variant.TryGetValue("gender", out var gender) && gender == "female";
 
     public override void OnGameTick(float deltaTime)
     {
@@ -186,8 +247,7 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
         if (mother == null) return null;
         if (!mother.Alive)
         {
-            attrs.SetBool(OrphanAttr, true);
-            attrs.RemoveAttribute(MotherIdAttr);
+            MakeOrphan(entity, mother.EntityId);
             return null;
         }
         return mother.Pos.SquareDistanceTo(entity.Pos) <= settings.NursingDistance * settings.NursingDistance ? mother : null;
@@ -306,6 +366,7 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
         attrs.SetInt(HandFedAttr, fed);
         bool knew = attrs.GetBool(KnowsTroughAttr);
         if (fed >= settings.HandFeedingsToLearnTrough) attrs.SetBool(KnowsTroughAttr, true);
+        bool raised = RaiseOrphan(settings);
 
         // Tells the player it worked and how far the baby is from learning the trough.
         if ((byEntity as EntityPlayer)?.Player is IServerPlayer player)
@@ -320,10 +381,27 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
                     ? LivestockUtil.Translate(lang, "livestockwelfare:handfed-learned")
                     : LivestockUtil.Translate(lang, "livestockwelfare:handfed-left", left));
             }
+            if (raised) message += " " + LivestockUtil.Translate(lang, "livestockwelfare:handfed-raised");
             player.SendMessage(GlobalConstants.GeneralChatGroup, message, EnumChatType.Notification);
         }
         entity.World.Logger.Debug("[livestockwelfare] {0} #{1} fed by hand ({2} times), nourished {3:0.00}",
             entity.Code.Path, entity.EntityId, fed, Nourished);
+    }
+
+    /// <summary>
+    /// Fed by hand, an orphan stops grieving, and a wild one is raised as the player's own: it no longer
+    /// runs from people and can be led on a rope. True if it was wild until now.
+    /// </summary>
+    bool RaiseOrphan(BabySettings settings)
+    {
+        var attrs = entity.WatchedAttributes;
+        if (!attrs.GetBool(OrphanAttr)) return false;
+        attrs.SetBool(GriefOverAttr, true);
+        attrs.SetInt(GrievingAttr, 0);
+        if (settings.HandRaisedGeneration <= 0 || attrs.GetInt("generation") >= settings.HandRaisedGeneration) return false;
+        attrs.SetInt("generation", settings.HandRaisedGeneration);
+        entity.World.Logger.Debug("[livestockwelfare] orphan {0} #{1} raised by hand, generation {2}", entity.Code.Path, entity.EntityId, settings.HandRaisedGeneration);
+        return true;
     }
 
     void ApplyEffects(BabySettings settings, double hours)
@@ -338,7 +416,9 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
             entity.WatchedAttributes.MarkPathDirty(VanillaGrowTree);
         }
 
-        bool harmed = nourished < settings.HarmBelow;
+        // Like thirst and the weather, hunger only harms kept babies: a wild one that has lost its
+        // herd's mother out of reach (or whose mother is not loaded) must not starve in the wild.
+        bool harmed = nourished < settings.HarmBelow && LivestockUtil.IsKept(entity);
         LivestockUtil.SetRegenBlocked(entity, "nursing", harmed);
         if (!harmed) return;
 
@@ -360,8 +440,14 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
             NursingState.Orphan => "livestockwelfare:nursing-orphan",
             _ => "livestockwelfare:nursing-well"
         };
-        return LivestockUtil.Translate(langCode, "livestockwelfare:nourished-percent", (int)Math.Round(Nourished * 100))
+        string text = LivestockUtil.Translate(langCode, "livestockwelfare:nourished-percent", (int)Math.Round(Nourished * 100))
             + " (" + LivestockUtil.Translate(langCode, key) + ")";
+        return (AiTaskLivestockFollowMother.Grief)entity.WatchedAttributes.GetInt(GrievingAttr) switch
+        {
+            AiTaskLivestockFollowMother.Grief.ByBody => text + "\n" + LivestockUtil.Translate(langCode, "livestockwelfare:nursing-grieving"),
+            AiTaskLivestockFollowMother.Grief.FollowsCarrier => text + "\n" + LivestockUtil.Translate(langCode, "livestockwelfare:nursing-following-body"),
+            _ => text,
+        };
     }
 
     public override void GetInfoText(StringBuilder infotext)
