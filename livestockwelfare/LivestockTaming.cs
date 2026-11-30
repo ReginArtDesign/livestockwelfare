@@ -11,11 +11,11 @@ using Vintagestory.API.Util;
 namespace livestockwelfare;
 
 /// <summary>
-/// Taming wild animals by hand (TreatSettings.Taming): a wild animal takes its food from a crouching
-/// player's hand once a day. Every few daily feedings it gets one generation tamer, as if born in the
+/// Taming wild animals by hand (TreatSettings.Taming): a wild animal comes to eat its food set down on
+/// the ground near a crouching player, once a day. Every few daily feedings it gets one generation tamer, as if born in the
 /// player's care (vanilla: generation 1 no longer runs away, 2 can be roped and doesn't attack). From
 /// the first feeding on it stays around the spot where it was fed. AiTaskLivestockFollowFood does
-/// the waiting and walking up, AiTaskLivestockStayNearHome the staying around.
+/// the waiting and walking to the food, AiTaskLivestockStayNearHome the staying around.
 /// </summary>
 public static class LivestockTaming
 {
@@ -79,26 +79,37 @@ public static class LivestockTaming
         return HasHome(entity) ? new Vec3d(attrs.GetDouble(HomeAttr + "X"), attrs.GetDouble(HomeAttr + "Y"), attrs.GetDouble(HomeAttr + "Z")) : null;
     }
 
-    /// <summary>Server: the animal takes one portion of its food from the player's hand and eats it.</summary>
-    public static bool FeedFromHand(Entity entity, EntityPlayer player)
+    /// <summary>
+    /// Server: the animal eats one portion of its food set down on the ground near a crouching player
+    /// (a pile in vanilla ground storage). Wild animals aren't fed from the hand: the food on the ground
+    /// makes it clear when it ate, and sneak + right click stays free for the animal's own use (mounting).
+    /// </summary>
+    public static bool FeedFromGround(Entity entity, BlockEntityBehaviorGroundFood pile, IServerPlayer? player)
     {
-        var slot = Tempts(entity, player.RightHandItemSlot?.Itemstack) ? player.RightHandItemSlot
-            : Tempts(entity, player.LeftHandItemSlot?.Itemstack) ? player.LeftHandItemSlot : null;
-        return slot != null && Feed(entity, slot, player.Player as IServerPlayer, player.Player?.WorldData.CurrentGameMode == EnumGameMode.Creative);
+        if (Settings == null || !IsTamable(entity) || FedToday(entity) || pile.TameFoodFor(entity) is not { } slot) return false;
+        if (pile.TakeOne(slot) is not { } food) return false;
+        Eat(entity, food);
+        Trust(entity, player);
+        return true;
     }
 
-    // The feeding itself (also used by the self-test, with no player).
+    // The feeding from any slot (used by the self-test, with no player); creative keeps the food.
     internal static bool Feed(Entity entity, ItemSlot slot, IServerPlayer? player, bool creative)
     {
         if (Settings == null || !IsTamable(entity) || FedToday(entity) || !Tempts(entity, slot.Itemstack)) return false;
 
-        entity.GetBehavior<EntityBehaviorLivestockMouth>()?.Hold(slot.Itemstack!, ChewSeconds);
+        var food = creative ? slot.Itemstack!.GetEmptyClone() : slot.TakeOut(1);
+        if (creative) food.StackSize = 1;
+        slot.MarkDirty();
+        Eat(entity, food);
+        Trust(entity, player);
+        return true;
+    }
+
+    static void Eat(Entity entity, ItemStack food)
+    {
+        entity.GetBehavior<EntityBehaviorLivestockMouth>()?.Hold(food, ChewSeconds);
         entity.GetBehavior<EntityBehaviorLivestockHygiene>()?.HoldStill(ChewSeconds, "eat");
-        if (!creative)
-        {
-            slot.TakeOut(1);
-            slot.MarkDirty();
-        }
         entity.World.PlaySoundAt(EatSound, entity, null, randomizePitch: true, range: 12);
 
         // A meal, as one portion from a trough (vanilla AiTaskSeekFoodAndEat).
@@ -107,9 +118,6 @@ public static class LivestockTaming
         hunger.SetFloat("saturation", hunger.GetFloat("saturation") + 1);
         attrs.SetDouble("lastMealEatenTotalHours", entity.World.Calendar.TotalHours);
         attrs.MarkPathDirty("hunger");
-
-        Trust(entity, player);
-        return true;
     }
 
     /// <summary>

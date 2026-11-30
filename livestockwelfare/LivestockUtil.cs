@@ -71,15 +71,25 @@ public static class LivestockUtil
         || IsKeptRegardlessOfGeneration(entity);
 
     /// <summary>
-    /// <see cref="IsKept"/> without the generation rule: placed, owned, or of a tamed kind. Used where
+    /// <see cref="IsKept"/> without the generation rule: placed (unless of a wild kind), owned, or of a tamed kind. Used where
     /// a wild-born animal must first be tamed further (EntityBehaviorLivestockRiding: breaking in).
     /// </summary>
     public static bool IsKeptRegardlessOfGeneration(Entity entity) =>
-        entity.Attributes.GetString("origin") == "playerplaced"
+        entity.Attributes.GetString("origin") == "playerplaced" && !IsWildKind(entity)
         || !string.IsNullOrEmpty(entity.WatchedAttributes.GetTreeAttribute(PetAiStatusAttr)?.GetString("owner"))
         || entity.WatchedAttributes.HasAttribute(OwnableAttr)
         || entity.Properties?.Variant is { } variant && variant.TryGetValue("behavior", out string? tame) && tame is "semitamed" or "tamed"
-        || HasTameTag(entity);
+        || HasTameTag(entity)
+        // Feverstone Wilds "taminghorse" (partly tamed, being broken in): its file says "semitamed", but
+        // the tags it inherits from horse.json (tagsByType) win over its own.
+        || entity.Code?.Path.StartsWith("taming") == true;
+
+    /// <summary>
+    /// A kind that is wild by name (Equus Ferus "wildhorse-*", Feverstone Wilds "horse-wild-*"): one set
+    /// down from the creative inventory stays wild, so it has to be tamed like one found in the world.
+    /// </summary>
+    static bool IsWildKind(Entity entity) =>
+        entity.Code?.Path.StartsWith("wild") == true || entity.Properties?.Variant?.Values.Contains("wild") == true;
 
     // The entity tag registry's indexes are set at game start, so the set is built once per game.
     static ICoreAPI? tameTagsApi;

@@ -11,7 +11,8 @@ namespace livestockwelfare;
 /// <summary>
 /// Treats (see TreatSettings): the animal walks after a player holding food it eats, or once kept
 /// its ground food (scattered grain, a hay bale, vegetables), and stops a little way off,
-/// waiting to be fed. Meanwhile it doesn't run from that player, but still runs
+/// waiting to be fed. A wild one being tamed (LivestockTaming) walks to its food set down on the ground
+/// near a crouching player instead. Meanwhile it doesn't run from that player, but still runs
 /// from predators and when hurt. Kept predators (the player's own dogs) don't scare it off.
 /// </summary>
 public class AiTaskLivestockFollowFood : AiTaskBase
@@ -69,8 +70,10 @@ public class AiTaskLivestockFollowFood : AiTaskBase
     EntityPlayer? seenHolding;
     long seenHoldingSinceMs;
 
-    // Taming: the crouching player it waits by, since when, and how long it waits before coming.
+    // Taming: the crouching player it waits by, since when, and how long it waits before coming to
+    // the food set down for it.
     EntityPlayer? calm;
+    BlockEntityBehaviorGroundFood? tamePile;
     Vec3d? calmPos;
     long calmSinceMs;
     long patienceMs;
@@ -80,6 +83,7 @@ public class AiTaskLivestockFollowFood : AiTaskBase
         if (LivestockTreats.Settings is not { } settings)
         {
             calm = null;
+            tamePile = null;
             return null;
         }
         bool predatorNear = entity.World.GetEntitiesAround(entity.Pos.XYZ, 12, 4,
@@ -87,6 +91,7 @@ public class AiTaskLivestockFollowFood : AiTaskBase
         if (predatorNear)
         {
             calm = null;
+            tamePile = null;
             return null;
         }
 
@@ -104,20 +109,24 @@ public class AiTaskLivestockFollowFood : AiTaskBase
         if (holder != null)
         {
             calm = null;
+            tamePile = null;
             return nowMs - seenHoldingSinceMs >= settings.FollowAfterSeconds * 1000 ? holder : null;
         }
         if (Lures != null || !LivestockTaming.IsTamable(entity))
         {
             calm = null;
+            tamePile = null;
             return null;
         }
 
-        // A wild one: it waits by a player crouching with its food, then comes to eat from the hand.
-        var player = Nearest(settings.FollowRadius, p => Crouches(p) && (LivestockTaming.Tempts(entity, p.RightHandItemSlot?.Itemstack) || LivestockTaming.Tempts(entity, p.LeftHandItemSlot?.Itemstack)));
+        // A wild one: it stops running from a player crouching nearby with its food in hand or set down
+        // on the ground near them, and after a while comes to eat what is on the ground.
+        var player = Nearest(settings.FollowRadius, p => Crouches(p) && (HoldsTameFood(p) || TamePileNear(p) != null));
         long now = entity.World.ElapsedMilliseconds;
         if (player == null)
         {
             calm = null;
+            tamePile = null;
             return null;
         }
         // Waiting starts over when the player moves off.
@@ -128,13 +137,30 @@ public class AiTaskLivestockFollowFood : AiTaskBase
             calmSinceMs = now;
             patienceMs = (long)(settings.TamePatienceSeconds * (0.5 + entity.World.Rand.NextDouble()) * 1000);
         }
-        if (now - calmSinceMs < patienceMs || LivestockTaming.FedToday(entity)) return null;
-        if (!FarFrom(player, 0.75))
+        tamePile = now - calmSinceMs < patienceMs || LivestockTaming.FedToday(entity) ? null : TamePileNear(player);
+        if (tamePile == null) return null;
+        if (!FarFromTarget(0.5))
         {
-            LivestockTaming.FeedFromHand(entity, player);
+            LivestockTaming.FeedFromGround(entity, tamePile, player.Player as Vintagestory.API.Server.IServerPlayer);
+            tamePile = null;
             return null;
         }
         return player;
+    }
+
+    bool HoldsTameFood(EntityPlayer player) =>
+        LivestockTaming.Tempts(entity, player.RightHandItemSlot?.Itemstack) || LivestockTaming.Tempts(entity, player.LeftHandItemSlot?.Itemstack);
+
+    // Taming: how far from the crouching player the food may be set down.
+    const double TamePileRadius = 5;
+    POIRegistry? pois;
+
+    // Its food set down on the ground near this player.
+    BlockEntityBehaviorGroundFood? TamePileNear(EntityPlayer player)
+    {
+        pois ??= entity.Api.ModLoader.GetModSystem<POIRegistry>();
+        return pois.GetNearestPoi(player.Pos.XYZ, (float)TamePileRadius, poi => poi is BlockEntityBehaviorGroundFood pile && pile.TameFoodFor(entity) != null)
+            as BlockEntityBehaviorGroundFood;
     }
 
     static bool Crouches(EntityPlayer player) => player.Controls.Sneak || player.Controls.ShiftKey;
@@ -164,16 +190,19 @@ public class AiTaskLivestockFollowFood : AiTaskBase
     bool Tempts(ItemStack? stack) => Lures != null ? stack != null && Lures(stack) : LivestockTreats.Lures(entity, stack);
 
     // Measured from the animal's middle: half its body is added, so a horse stops as far off as a hen.
-    // A wild one being tamed comes up to the hand to eat; a lured one waits a little way off.
-    double StopDistance => (calm != null ? HandDistance : LivestockTreats.Settings?.FollowDistance ?? 2) + entity.CollisionBox.XSize / 2;
+    // A wild one being tamed walks right up to the food on the ground; a lured one waits a little way off.
+    double StopDistance => (tamePile != null ? FoodDistance : LivestockTreats.Settings?.FollowDistance ?? 2) + entity.CollisionBox.XSize / 2;
 
-    const double HandDistance = 0.5;
+    const double FoodDistance = 0.3;
 
-    bool FarFrom(EntityPlayer player, double extra) =>
-        player.Pos.SquareDistanceTo(entity.Pos) > (StopDistance + extra) * (StopDistance + extra);
+    // Where it is going: the food set down for it while being tamed, else the player holding its food.
+    Vec3d? Target => tamePile?.Position ?? lure?.Pos.XYZ;
+
+    bool FarFromTarget(double extra) =>
+        Target is { } target && target.SquareDistanceTo(entity.Pos.XYZ) > (StopDistance + extra) * (StopDistance + extra);
 
     public override bool ShouldExecute() =>
-        !IsOnCooldown() && PreconditionsSatisfied() && Lure is { } player && FarFrom(player, 1) && LivestockUtil.ShouldSimulate(entity);
+        !IsOnCooldown() && PreconditionsSatisfied() && Lure != null && FarFromTarget(1) && LivestockUtil.ShouldSimulate(entity);
 
     public override void StartExecute()
     {
@@ -183,18 +212,18 @@ public class AiTaskLivestockFollowFood : AiTaskBase
 
     void Repath()
     {
-        if (lure == null) return;
+        if (Target is not { } target) return;
         repathedMs = entity.World.ElapsedMilliseconds;
-        pathTarget = lure.Pos.XYZ;
+        pathTarget = target;
         pathTraverser.NavigateTo(pathTarget, moveSpeed, (float)StopDistance, OnGoalReached, OnStuck, null, giveUpWhenNoPath: false, 500, 1);
     }
 
     public override bool ContinueExecute(float dt)
     {
-        if (Lure is not { } player || !FarFrom(player, 0)) return false;
+        if (Lure == null || !FarFromTarget(0) || Target is not { } target) return false;
         // Keep up with the player: a new path once they have moved on.
         if (entity.World.ElapsedMilliseconds - repathedMs >= RepathIntervalMs
-            && (pathTarget == null || player.Pos.SquareDistanceTo(pathTarget) > 1 || !pathTraverser.Active))
+            && (pathTarget == null || target.SquareDistanceTo(pathTarget) > 1 || !pathTraverser.Active))
         {
             Repath();
         }

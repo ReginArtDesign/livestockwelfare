@@ -12,7 +12,8 @@ namespace livestockwelfare;
 /// Added to vanilla ground storage (patches/groundfood.json): vegetables, fruit, grain and other food
 /// set down on the ground (sneak + right click) is a trough for the animals that eat it. Pigs walk to a
 /// pile of carrots, horses to a pile of apples, hens to grain; each portion is one item taken off the pile, and the
-/// pile is gone with the last one. Only the food in it counts, so a pile of bricks is left alone.
+/// pile is gone with the last one. Only the food in it counts, so a pile of bricks is left alone. A wild
+/// animal being tamed comes to its food set down near a crouching player (LivestockTaming).
 /// </summary>
 public class BlockEntityBehaviorGroundFood : BlockEntityBehavior, IAnimalFoodSource
 {
@@ -52,7 +53,21 @@ public class BlockEntityBehaviorGroundFood : BlockEntityBehavior, IAnimalFoodSou
     public float ConsumeOnePortion(Entity entity)
     {
         if (FoodFor(entity, LivestockTreats.Diet(entity)) is not { } slot) return 0;
-        slot.TakeOut(1);
+        TakeOne(slot);
+        return 1;
+    }
+
+    /// <summary>
+    /// Taming (LivestockTaming): the food a wild one of this kind comes to eat here, set down for it by
+    /// a player (its tame food, LureFood.TameFoodCodes; a dry grass bundle counts, though it isn't trough food).
+    /// </summary>
+    public ItemSlot? TameFoodFor(Entity entity) =>
+        Inventory?.FirstOrDefault(slot => slot.Itemstack is { } stack && LivestockTaming.Tempts(entity, stack));
+
+    /// <summary>Takes one item off the pile and returns it; the pile is gone with the last one.</summary>
+    public ItemStack? TakeOne(ItemSlot slot)
+    {
+        var taken = slot.TakeOut(1);
         slot.MarkDirty();
         if (Inventory!.Empty)
         {
@@ -64,7 +79,7 @@ public class BlockEntityBehaviorGroundFood : BlockEntityBehavior, IAnimalFoodSou
             Blockentity.MarkDirty(true);
         }
         Api.World.BlockAccessor.MarkBlockDirty(Blockentity.Pos);
-        return 1;
+        return taken;
     }
 
     public override void OnBlockRemoved()

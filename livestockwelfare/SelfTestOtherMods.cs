@@ -101,9 +101,12 @@ public class SelfTestOtherMods : ModSystem
     };
 
     // Entity types that share a patched file but must not get the needs: only the elk calves of
-    // vanilla deer-baby.json do (patches/elk.json). Equus Ferus wild horses inherit from the patched
-    // ferus.json but roam the world: they stay untouched (patches/othermods/equusferus.json).
-    static readonly string[] Untouched = { "game:deer-whitetail-baby-male", "game:deer-fallow-baby-female", "equusferus:wildhorse-adult-female-ferus", "equusferus:wildhorse-baby-male-ferus" };
+    // vanilla deer-baby.json do (patches/elk.json).
+    static readonly string[] Untouched = { "game:deer-whitetail-baby-male", "game:deer-fallow-baby-female" };
+
+    // Equus Ferus wild horses inherit from the patched ferus.json but roam the world: they get only
+    // hygiene, which brings the taming by food set down on the ground (patches/othermods/equusferus.json).
+    static readonly string[] OnlyHygiene = { "equusferus:wildhorse-adult-female-ferus", "equusferus:wildhorse-baby-male-ferus" };
 
     // Behaviors an entity type must not have: Equus Ferus foals suckle instead of drinking, and
     // weaned young horses no longer suckle.
@@ -193,6 +196,16 @@ public class SelfTestOtherMods : ModSystem
                 .Where(c => c?.StartsWith("livestockwelfare.") == true && c != EntityBehaviorLivestockRiding.Code).ToArray();
             sapi.Logger.Notification("[lwselftest] othermods {0}: {1}", code,
                 ours == null ? "not found — FAILED" : ours.Length == 0 ? "no needs — OK" : "has [" + string.Join(", ", ours) + "] — FAILED");
+        }
+        foreach (var code in OnlyHygiene)
+        {
+            var loc = new AssetLocation(code);
+            if (!sapi.ModLoader.IsModEnabled(loc.Domain)) continue; // noted above
+            var type = sapi.World.GetEntityType(loc);
+            var ours = type == null ? null : Codes(type.Server).Concat(Codes(type.Client))
+                .Where(c => c?.StartsWith("livestockwelfare.") == true && c != EntityBehaviorLivestockRiding.Code).Distinct().ToArray();
+            sapi.Logger.Notification("[lwselftest] othermods {0}: [{1}] — {2}", code, ours == null ? "not found" : string.Join(", ", ours),
+                ours is [EntityBehaviorLivestockHygiene.Code] ? "OK" : "FAILED");
         }
         foreach (var (code, behavior) in Unwanted)
         {

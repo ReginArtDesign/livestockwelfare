@@ -2,6 +2,10 @@
 	code: "drygrassbundle",
 	class: "Item",
 	shape: { base: "item/drygrassbundle" },
+	// Set down on the ground (sneak + right click), a wild grass eater being tamed comes to eat it.
+	behaviors: [
+		{ name: "GroundStorable", properties: { layout: 'Quadrants', collisionBox: { x1: 0, y1: 0, z1: 0, x2: 1, y2: 0.125, z2: 1 } } }
+	],
 	attributes: {
 		// "grass" makes it food for grass eaters: troughs, orphan babies fed by hand (sneak + hold right click).
 		foodTags: ["grass"],
