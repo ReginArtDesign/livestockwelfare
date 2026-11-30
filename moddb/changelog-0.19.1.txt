@@ -1,0 +1,14 @@
+Version 0.19.1 (beta)
+
+Note: Livestock Welfare is still in beta. Please back up your world before updating, and tell me if something goes wrong. New settings are added to your config file automatically; the values you changed are kept.
+
+Babies and mothers
+- Lambs, kids, calves, piglets and chicks keep close to their own mother and follow her about. Before, a placed baby could wander far from her. Running away and being led on a rope still come first.
+
+Orphans (inspired by a player's story)
+- A female may adopt an orphan: once it has kept near a female of its kind for two days, she takes it in with a chance each day, and it suckles from its foster mother and follows her. Not every female accepts a stranger right away.
+- Once its mother's body is gone (cut up, rotted away or carried off too far), the orphan waits where it last saw her until its grief is over. It is shy again then: walk up to it and it runs off a few blocks, but crouch with milk or its food in hand and it lets you come close and feed it.
+- A wild baby whose mother is killed right after it comes into view still becomes her orphan (before, it sometimes didn't know her yet and just waited for her).
+
+Opttage IA compatibility
+- With Opttage IA installed, your own animals (born in your care or set down by you) are no longer pulled into its wild herds, so they stay by their water, trough and shelter. Grieving orphans and animals you are taming no longer run off with its herds.
