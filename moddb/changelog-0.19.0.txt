@@ -1,0 +1,32 @@
+Version 0.19.0 (beta)
+
+Note: Livestock Welfare is still in beta. Please back up your world before updating, and tell me if something goes wrong. New settings are added to your config file automatically; the values you changed are kept. Some of the new features have only been tested lightly, so feedback is very welcome.
+
+Rideable animals
+- Vanilla elk (tamed, semi-tamed and hand-raised calves), Feverstone Wilds horses, donkeys and bison, and Equus Ferus horses get the livestock needs, with their own lifespans, climate and thirst.
+- Ridden hard they tire and sweat, sooner in the heat. A sweaty animal needs a rub-down under a roof, or it gets stressed and may catch a chill.
+- A wild horse must be tamed before it can be broken in. Horses graze with Feed or Fallow.
+
+Herbal medicine (requested by a player)
+- Every illness starts mild and still passes on its own in a clean, sheltered pen. Left for three days, or once the animal is badly weakened, it turns serious, and a serious illness only heals with medicine fed by hand (sneak + hold right click).
+- A medicinal herb (horsetail, mugwort, licorice root) cures a mild illness and eases a serious one for a day. The new herbal bolus (horsetail, licorice and honeycomb) cures both, and so do Alchemy's healing and regeneration potions.
+- Only kept animals fall seriously ill. Settings are in the new "Medicine" section of the config.
+
+Taming and luring with food (requested by a player)
+- Kept animals follow you when you carry the food they eat: chickens grain, sheep, goats and cattle a hay bale or the new dry grass bundle, pigs vegetables. Lead them from pen to pen and feed them where you set the food down.
+- Wild pigs, sheep, goats, chickens and other grazers can be tamed: crouch near one with its food, and it stops running away. Set its food down on the ground nearby (sneak + right click on the ground), stay crouched, and after a while it comes to eat it. Fed like that once a day it stays around the spot, and every three daily feedings it gets one step tamer, until it can be led on a rope.
+- Vegetables and grain set down on the ground (vanilla ground storage) now feed the animals, so the vegetable pile and scattered grain are no longer made. Ones already in your world still work and drop their food.
+- New dry grass bundle: the grass food for luring, taming and orphans. Plain dry grass is only for grooming.
+
+Orphans
+- When a wild mother dies, her baby becomes an orphan at once and stays by her body for a couple of days without running from people.
+- If you carry her body away (Butchering mod), the orphan follows you, and finds it again when you throw it on the ground or set it down.
+- Fed by hand, an orphan stops grieving, and a wild one is raised as your own: it no longer runs from people.
+
+Old age
+- Old mammals grey at the muzzle, along the spine and up the legs first, like real animals. Dark coats show it fully, light coats barely change. Small animals grey with age too.
+
+Fixes
+- Wild babies no longer starve to death: Fauna of the Stone Age mothers are recognised now, and hunger only harms kept babies, like thirst and the weather.
+- Tamed Fauna of the Stone Age predators (Tamables) go to carcasses again.
+- Lured animals come only after the food has been held out for a while, and stop a little further off.
