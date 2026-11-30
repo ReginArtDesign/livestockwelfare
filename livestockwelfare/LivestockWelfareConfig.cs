@@ -260,6 +260,12 @@ public class BabySettings
     public double HandFeedFoodNourishment { get; set; } = 0.2;
 
     /// <summary>
+    /// A baby goes after its own mother when it is further than this many blocks from her side, so it
+    /// keeps close to her and follows her about. 0: only vanilla's looser staying near the females.
+    /// </summary>
+    public double StayWithMotherDistance { get; set; } = 3;
+
+    /// <summary>
     /// For this many in-game days an orphan stays by its dead mother's body, and follows the player
     /// carrying it (a Butchering mod body); meanwhile it doesn't run from players. 0 turns it off.
     /// </summary>
@@ -271,6 +277,13 @@ public class BabySettings
     /// led on a rope, 3 no longer runs from people (vanilla lambs and piglets). 0: no change.
     /// </summary>
     public int HandRaisedGeneration { get; set; } = 3;
+    /// <summary>
+    /// After this many in-game days near the same female of its kind (within NursingDistance), an
+    /// orphan may be fostered by her: each day after that she takes it in with this chance. Many
+    /// females turn a strange baby away, so it may take a while. 0 turns fostering off.
+    /// </summary>
+    public double FosterAfterDays { get; set; } = 2;
+    public double FosterChancePerDay { get; set; } = 0.25;
 
     /// <summary>A sick mother gives this much milk compared to a healthy one.</summary>
     public double SickMotherMilk { get; set; } = 0.5;
@@ -301,9 +314,12 @@ public class BabySettings
         HandFeedMilkLitres = Math.Clamp(HandFeedMilkLitres, 0.1, 10);
         HandFeedMilkNourishment = Math.Clamp(HandFeedMilkNourishment, 0, 1);
         HandFeedFoodNourishment = Math.Clamp(HandFeedFoodNourishment, 0, 1);
+        StayWithMotherDistance = Math.Clamp(StayWithMotherDistance, 0, 16);
         OrphanGrievingDays = Math.Clamp(OrphanGrievingDays, 0, 30);
         OrphanFollowRange = Math.Clamp(OrphanFollowRange, 4, 64);
         HandRaisedGeneration = Math.Clamp(HandRaisedGeneration, 0, 10);
+        FosterAfterDays = Math.Clamp(FosterAfterDays, 0, 30);
+        FosterChancePerDay = Math.Clamp(FosterChancePerDay, 0, 1);
         SickMotherMilk = Math.Clamp(SickMotherMilk, 0, 1);
         StressedMotherMilkLoss = Math.Clamp(StressedMotherMilkLoss, 0, 1);
         SickMotherContagionPerDay = Math.Clamp(SickMotherContagionPerDay, 0, 1);

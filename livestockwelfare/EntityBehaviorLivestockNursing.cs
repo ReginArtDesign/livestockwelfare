@@ -22,7 +22,8 @@ namespace livestockwelfare;
 /// babies grow more slowly; starving ones stop healing and slowly lose health. A sick mother can pass
 /// her illness on to the baby she feeds. An orphan stays by its dead mother's body for a while, and
 /// follows it when the player carries it away (AiTaskLivestockFollowMother); fed by hand, a wild one
-/// is raised as the player's own (BabySettings.HandRaisedGeneration).
+/// is raised as the player's own (BabySettings.HandRaisedGeneration). After some days near a female
+/// of its kind, she may take it in (UpdateAdoption).
 /// </summary>
 public class EntityBehaviorLivestockNursing : EntityBehavior
 {
@@ -35,7 +36,8 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
     const string GriefOverAttr = "lwGriefOver";
     /// <summary>Synced for the info text: AiTaskLivestockFollowMother.Grief.</summary>
     public const string GrievingAttr = "lwGrieving";
-    // Set when the mother died: orphans never adopt another female.
+    // Set when the mother died: an orphan doesn't take the nearest female for its mother, though one may
+    // foster it after a while (UpdateAdoption).
     public const string OrphanAttr = "lwOrphan";
     const string NourishedAttr = "lwNourished";
     const string StateAttr = "lwNursingState";
@@ -44,6 +46,10 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
     const string KnowsTroughAttr = "lwKnowsTrough";
     const string WithMotherHoursAttr = "lwWithMotherHours";
     const string HandFedAttr = "lwHandFed";
+    // An orphan getting used to a female (her id, hours near her), and set once one took it in.
+    const string FosterIdAttr = "lwFosterId";
+    const string FosterHoursAttr = "lwFosterHours";
+    public const string FosterAttr = "lwFostered";
 
     // Vanilla data: "origin" is set on babies born from EntityBehaviorMultiply; the "grow" tree holds
     // EntityBehaviorGrow's timer, and "hunger"/"saturation" what the baby ate at a trough.
@@ -105,12 +111,36 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
             (taskConfig, aiConfig) => follow = new AiTaskLivestockFollowMother(agent, taskConfig, aiConfig), canRun ? "run" : "walk");
         // By its mother's body it doesn't run from players (it still runs when hurt or from predators).
         tasks.OnShouldExecuteTask += task => task is not (AiTaskFleeEntity or AiTaskFleeEntityR) || follow?.KeepsFromFleeing != true;
+
+        // Below running away (1.49-1.5) and being led on a rope (1.45), above vanilla staying close to
+        // the females (1.4), luring with food (1.39), wandering, grazing and resting.
+        var (animation, speed) = AiTaskLivestockStayWithMother.Gait(entity);
+        LivestockUtil.AddAiTask(agent, AiTaskLivestockStayWithMother.Code, StayWithMotherPriority, speed, 0, 0,
+            (taskConfig, aiConfig) => new AiTaskLivestockStayWithMother(agent, taskConfig, aiConfig), animation);
     }
+
+    const float StayWithMotherPriority = 1.42f;
 
     /// <summary>Whether this baby takes the animal with this id for its mother (for OrphanFollowsMother).</summary>
     public static bool IsBabyOf(Entity baby, long motherId) =>
         baby.HasBehavior<EntityBehaviorLivestockNursing>() && !baby.WatchedAttributes.GetBool(OrphanAttr)
         && baby.WatchedAttributes.GetLong(MotherIdAttr) == motherId;
+
+    /// <summary>
+    /// Whether this baby, which hasn't taken any female for its mother yet (a wild one just loaded:
+    /// it looks only every few seconds), would have taken this one: she is of its kind, within
+    /// nursing distance, and no living female of its kind is nearer. For OrphanFollowsMother, when
+    /// she was killed before it looked.
+    /// </summary>
+    public static bool WouldTakeFor(Entity baby, Entity female)
+    {
+        if (baby.GetBehavior<EntityBehaviorLivestockNursing>() is not { } nursing || LivestockUtil.BabySettings is not { } settings) return false;
+        var attrs = baby.WatchedAttributes;
+        if (attrs.GetBool(OrphanAttr) || attrs.HasAttribute(MotherIdAttr) || !IsFemale(female)) return false;
+        if (baby.GetBehavior<EntityBehaviorLivestockAge>() is not { IsBaby: true } || female.GetBehavior<EntityBehaviorLivestockAge>()?.Species != nursing.species) return false;
+        double distance = female.Pos.DistanceTo(baby.Pos);
+        return distance <= settings.NursingDistance && nursing.FindFemale((float)distance) == null;
+    }
 
     /// <summary>Server: its mother has died. It never adopts another female, and grieves for her for a while.</summary>
     public static void MakeOrphan(Entity baby, long motherId)
@@ -118,6 +148,7 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
         var attrs = baby.WatchedAttributes;
         if (attrs.GetBool(OrphanAttr)) return;
         attrs.SetBool(OrphanAttr, true);
+        attrs.SetBool(FosterAttr, false);
         attrs.RemoveAttribute(MotherIdAttr);
         attrs.SetLong(DeadMotherIdAttr, motherId);
         attrs.SetDouble(OrphanSinceAttr, baby.World.Calendar.TotalHours);
@@ -217,6 +248,7 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
             if (withMother >= settings.LearnTroughWithMotherDays * 24) attrs.SetBool(KnowsTroughAttr, true);
         }
         UpdateNourishment(settings, hours, mother, milk);
+        if (attrs.GetBool(OrphanAttr)) UpdateAdoption(settings, hours);
         if (mother?.GetBehavior<EntityBehaviorLivestockHygiene>() is { IsSick: true }
             && LivestockUtil.Roll(entity, settings.SickMotherContagionPerDay, hours))
         {
@@ -404,6 +436,46 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
         return true;
     }
 
+    /// <summary>
+    /// A female of its kind may take an orphan in once it has kept near her for a while
+    /// (BabySettings.FosterAfterDays), with a daily chance (FosterChancePerDay): as in real life many
+    /// turn a strange baby away. Not while it still grieves by its mother's body, and not a sick one.
+    /// Public for the self-test.
+    /// </summary>
+    public void UpdateAdoption(BabySettings settings, double hours)
+    {
+        var attrs = entity.WatchedAttributes;
+        if (!attrs.GetBool(OrphanAttr) || settings.FosterChancePerDay <= 0 || GrievedMotherId(entity) != 0) return;
+
+        var female = FindFemale(settings.NursingDistance);
+        if (female == null || female.GetBehavior<EntityBehaviorLivestockHygiene>() is { IsSick: true } or { IsCollapsed: true })
+        {
+            attrs.RemoveAttribute(FosterIdAttr);
+            attrs.RemoveAttribute(FosterHoursAttr);
+            return;
+        }
+        // Time counts with one female: with another the getting used to each other starts over.
+        double together = attrs.GetLong(FosterIdAttr) == female.EntityId ? attrs.GetDouble(FosterHoursAttr) + hours : hours;
+        attrs.SetLong(FosterIdAttr, female.EntityId);
+        attrs.SetDouble(FosterHoursAttr, together);
+        if (together < settings.FosterAfterDays * 24 || !LivestockUtil.Roll(entity, settings.FosterChancePerDay, hours)) return;
+        Adopt(entity, female);
+    }
+
+    /// <summary>The female takes the orphan in as her own: it suckles from her and follows her.</summary>
+    public static void Adopt(Entity baby, Entity female)
+    {
+        var attrs = baby.WatchedAttributes;
+        attrs.SetBool(OrphanAttr, false);
+        attrs.SetBool(FosterAttr, true);
+        attrs.SetLong(MotherIdAttr, female.EntityId);
+        attrs.RemoveAttribute(FosterIdAttr);
+        attrs.RemoveAttribute(FosterHoursAttr);
+        attrs.SetInt(GrievingAttr, 0);
+        attrs.SetInt(StateAttr, (int)NursingState.Nursing);
+        baby.World.Logger.Debug("[livestockwelfare] orphan {0} #{1} adopted by #{2}", baby.Code.Path, baby.EntityId, female.EntityId);
+    }
+
     void ApplyEffects(BabySettings settings, double hours)
     {
         float nourished = Nourished;
@@ -438,6 +510,7 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
             NursingState.MotherAway => "livestockwelfare:nursing-away",
             NursingState.Orphan when !entity.WatchedAttributes.GetBool(KnowsTroughAttr) => "livestockwelfare:nursing-orphan-handfeed",
             NursingState.Orphan => "livestockwelfare:nursing-orphan",
+            _ when entity.WatchedAttributes.GetBool(FosterAttr) => "livestockwelfare:nursing-foster",
             _ => "livestockwelfare:nursing-well"
         };
         string text = LivestockUtil.Translate(langCode, "livestockwelfare:nourished-percent", (int)Math.Round(Nourished * 100))
@@ -446,6 +519,7 @@ public class EntityBehaviorLivestockNursing : EntityBehavior
         {
             AiTaskLivestockFollowMother.Grief.ByBody => text + "\n" + LivestockUtil.Translate(langCode, "livestockwelfare:nursing-grieving"),
             AiTaskLivestockFollowMother.Grief.FollowsCarrier => text + "\n" + LivestockUtil.Translate(langCode, "livestockwelfare:nursing-following-body"),
+            AiTaskLivestockFollowMother.Grief.WaitsWhereLastSeen => text + "\n" + LivestockUtil.Translate(langCode, "livestockwelfare:nursing-waiting"),
             _ => text,
         };
     }

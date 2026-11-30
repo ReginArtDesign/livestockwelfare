@@ -16,7 +16,10 @@ namespace livestockwelfare;
 /// corpse where she fell, or, when the player carries her body away (a Butchering mod body, see
 /// OrphanFollowsMother), after the player and then by the body wherever it is set down, thrown or
 /// stored. Meanwhile it doesn't run from players, so it can be fed by hand and raised (see
-/// EntityBehaviorLivestockNursing.HandFeed), but it still runs from predators and when hurt.
+/// EntityBehaviorLivestockNursing.HandFeed), but it still runs from predators and when hurt. Once her
+/// body is gone (cut up, eaten, or out of reach) it waits where it last saw her until its grief is
+/// over, shy again: it runs off a few blocks from a player coming near, unless they crouch with milk
+/// or its food in hand, and then comes back to the spot.
 /// </summary>
 public class AiTaskLivestockFollowMother : AiTaskBase
 {
@@ -28,10 +31,14 @@ public class AiTaskLivestockFollowMother : AiTaskBase
     const string HurtEmotion = "fleeondamage";
     // How close it stays to the body or the player carrying it (plus half its own size).
     const double StayDistance = 2.5;
+    // Waiting where it last saw her: how near a player may come before it runs off.
+    const double ShyRange = 8;
+    // Where it last saw her, kept with the animal (not synced) so it still waits there after a reload.
+    const string LastSeenAttr = "lwBodyLastSeen";
     static readonly AssetLocation[] Predators =
         { new("game:wolf-*"), new("game:fox-*"), new("game:bear-*"), new("game:hyena-*") };
 
-    public enum Grief { None, ByBody, FollowsCarrier }
+    public enum Grief { None, ByBody, FollowsCarrier, WaitsWhereLastSeen }
 
     readonly float moveSpeed;
     long checkedMs = -CheckIntervalMs;
@@ -69,9 +76,27 @@ public class AiTaskLivestockFollowMother : AiTaskBase
 
     /// <summary>By its mother's body, it doesn't run from players, unless it was hurt or a predator is near.</summary>
     public bool KeepsFromFleeing =>
-        Target != null && entity.GetBehavior<EntityBehaviorEmotionStates>()?.IsInEmotionState(HurtEmotion) != true && !predatorNear;
+        Target != null && entity.GetBehavior<EntityBehaviorEmotionStates>()?.IsInEmotionState(HurtEmotion) != true && !predatorNear && !Shy;
 
     bool predatorNear;
+    bool scaredOfPlayer;
+
+    // Waiting where it last saw her, it runs from a player coming near, unless they crouch with its food.
+    bool Shy => grief == Grief.WaitsWhereLastSeen && scaredOfPlayer;
+
+    bool ScaredOfPlayer()
+    {
+        var nursing = entity.GetBehavior<EntityBehaviorLivestockNursing>();
+        foreach (var player in entity.World.AllOnlinePlayers)
+        {
+            if (player.Entity is not { Alive: true } p || player.WorldData.CurrentGameMode is EnumGameMode.Spectator or EnumGameMode.Creative) continue;
+            if (p.Pos.SquareDistanceTo(entity.Pos) > ShyRange * ShyRange) continue;
+            bool crouches = p.Controls.Sneak || p.Controls.ShiftKey;
+            bool holdsFood = nursing != null && (nursing.CanHandFeedWith(p.RightHandItemSlot?.Itemstack) || nursing.CanHandFeedWith(p.LeftHandItemSlot?.Itemstack));
+            if (!crouches || !holdsFood) return true;
+        }
+        return false;
+    }
 
     /// <summary>Finds the body again. Public for the self-test.</summary>
     public void Update()
@@ -81,17 +106,43 @@ public class AiTaskLivestockFollowMother : AiTaskBase
         target = null;
         if (motherId != 0 && LivestockUtil.BabySettings is { } settings)
         {
+            // Another mother's body (orphaned again after a foster mother died): start afresh.
+            if (lastSeenOf != motherId)
+            {
+                lastSeenOf = motherId;
+                lastSeen = LoadLastSeen(motherId);
+            }
             target = FindBody(motherId, settings.OrphanFollowRange, out found);
+            if (target == null && lastSeen != null)
+            {
+                target = lastSeen;
+                found = Grief.WaitsWhereLastSeen;
+            }
+            scaredOfPlayer = found == Grief.WaitsWhereLastSeen && ScaredOfPlayer();
             predatorNear = target != null && entity.World.GetEntitiesAround(entity.Pos.XYZ, 12, 4,
                 e => e != entity && e.Alive && Predators.Any(code => WildcardUtil.Match(code, e.Code)) && !LivestockUtil.IsKept(e)).Length > 0;
         }
-        if (target != null) lastSeen = target;
+        if (target != null && found != Grief.WaitsWhereLastSeen && (lastSeen == null || lastSeen.SquareDistanceTo(target) > 0.25))
+        {
+            lastSeen = target.Clone();
+            entity.Attributes.SetDouble(LastSeenAttr + "X", lastSeen.X);
+            entity.Attributes.SetDouble(LastSeenAttr + "Y", lastSeen.Y);
+            entity.Attributes.SetDouble(LastSeenAttr + "Z", lastSeen.Z);
+            entity.Attributes.SetLong(LastSeenAttr + "Of", motherId);
+        }
         grief = found;
         if ((int)found != entity.WatchedAttributes.GetInt(EntityBehaviorLivestockNursing.GrievingAttr))
         {
             entity.WatchedAttributes.SetInt(EntityBehaviorLivestockNursing.GrievingAttr, (int)found);
         }
     }
+
+    long lastSeenOf;
+
+    Vec3d? LoadLastSeen(long motherId) =>
+        entity.Attributes.GetLong(LastSeenAttr + "Of") == motherId && entity.Attributes.HasAttribute(LastSeenAttr + "X")
+            ? new Vec3d(entity.Attributes.GetDouble(LastSeenAttr + "X"), entity.Attributes.GetDouble(LastSeenAttr + "Y"), entity.Attributes.GetDouble(LastSeenAttr + "Z"))
+            : null;
 
     Vec3d? FindBody(long motherId, double range, out Grief found)
     {
@@ -171,7 +222,7 @@ public class AiTaskLivestockFollowMother : AiTaskBase
         target is { } t && t.SquareDistanceTo(entity.Pos.XYZ) > (StopDistance + extra) * (StopDistance + extra);
 
     public override bool ShouldExecute() =>
-        !IsOnCooldown() && PreconditionsSatisfied() && Target != null && !predatorNear && FarFromTarget(1) && LivestockUtil.ShouldSimulate(entity);
+        !IsOnCooldown() && PreconditionsSatisfied() && Target != null && !predatorNear && !Shy && FarFromTarget(1) && LivestockUtil.ShouldSimulate(entity);
 
     public override void StartExecute()
     {
@@ -189,7 +240,7 @@ public class AiTaskLivestockFollowMother : AiTaskBase
 
     public override bool ContinueExecute(float dt)
     {
-        if (Target is not { } t || predatorNear || !FarFromTarget(0)) return false;
+        if (Target is not { } t || predatorNear || Shy || !FarFromTarget(0)) return false;
         // Keep up with the player carrying the body.
         if (entity.World.ElapsedMilliseconds - repathedMs >= RepathIntervalMs
             && (pathTarget == null || t.SquareDistanceTo(pathTarget) > 1 || !pathTraverser.Active))
@@ -245,7 +296,7 @@ public class OrphanFollowsMother : ModSystem
         if (mother.World.Side != EnumAppSide.Server || mother is EntityItem || LivestockUtil.BabySettings == null) return;
         if (mother.GetBehavior<EntityBehaviorLivestockAge>() is not { IsBaby: false }) return;
         foreach (var baby in mother.World.GetEntitiesAround(mother.Pos.XYZ, (float)BabyRange, (float)BabyRange / 2,
-            e => e.Alive && EntityBehaviorLivestockNursing.IsBabyOf(e, mother.EntityId)))
+            e => e.Alive && (EntityBehaviorLivestockNursing.IsBabyOf(e, mother.EntityId) || EntityBehaviorLivestockNursing.WouldTakeFor(e, mother))))
         {
             EntityBehaviorLivestockNursing.MakeOrphan(baby, mother.EntityId);
         }
